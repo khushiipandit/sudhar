@@ -1,7 +1,8 @@
 import React from 'react';
 import { Users } from 'lucide-react';
-
-const aboutHero = '/src/assests/about_hero.png';
+import aboutHero from '../assests/about_hero.png';
+import visionImage from '../assests/vision.png';
+import impactImage from '../assests/impact.png';
 
 
 
@@ -64,7 +65,7 @@ export default function About({ onNavigateRegister }) {
       <div className="flex rounded-2xl overflow-hidden min-h-[420px]">
         {/* Left: image */}
         <div className="w-1/2 flex-shrink-0">
-          <img src="/src/assests/vision.png" alt="Our Vision" className="w-full h-full object-cover" />
+          <img src={visionImage} alt="Our Vision" className="w-full h-full object-cover" />
         </div>
         {/* Right: content */}
         <div className="w-1/2 bg-[#252d3a] flex flex-col justify-center px-10 py-10 space-y-8">
@@ -110,7 +111,7 @@ export default function About({ onNavigateRegister }) {
         </div>
         {/* Right: image */}
         <div className="w-1/2 flex-shrink-0">
-          <img src="/src/assests/impact.png" alt="The Impact" className="w-full h-full object-cover" />
+          <img src={impactImage} alt="The Impact" className="w-full h-full object-cover" />
         </div>
       </div>
 

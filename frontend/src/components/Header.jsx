@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, HardHat, Building2, LogOut, User, X } from 'lucide-react';
+import logo from '../assests/logo.png';
 
 export default function Header({ currentPage, setCurrentPage, userRole, userProfile, onRequireLogin, onLogout }) {
   const [profileOpen, setProfileOpen] = useState(false);
@@ -25,7 +26,7 @@ export default function Header({ currentPage, setCurrentPage, userRole, userProf
       <div className="bg-[#1a212b]/80 backdrop-blur-md border border-slate-700/60 rounded-full px-6 py-2.5 flex justify-between items-center shadow-2xl">
         {/* Brand */}
         <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setCurrentPage('landing')}>
-          <img src="/src/assests/logo.png" alt="Sudhar Logo" className="w-8 h-8 rounded-full object-cover border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]" />
+          <img src={logo} alt="Sudhar Logo" className="w-8 h-8 rounded-full object-cover border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]" />
           <h1 className="text-base font-bold text-slate-100 tracking-wider flex items-center gap-1.5">
             SUDHAR 
           </h1>

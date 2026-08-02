@@ -1,54 +1,69 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Mail, Phone, MapPin, Twitter, Instagram, Github } from 'lucide-react';
+import cap1 from '../assests/cap1.png';
+import cap2 from '../assests/cap2.png';
+import cap3 from '../assests/cap3.png';
+import cap4 from '../assests/cap4.png';
+import cap5 from '../assests/cap5.png';
+import cap6 from '../assests/cap6.png';
+import cap7 from '../assests/cap7.png';
+import diff1 from '../assests/diff1.png';
+import diff2 from '../assests/diff2.png';
+import diff3 from '../assests/diff3.png';
+import tes1 from '../assests/tes1.png';
+import c1 from '../assests/c1.png';
+import c2 from '../assests/c2.png';
+import c3 from '../assests/c3.png';
+import cta1 from '../assests/cta1.png';
+import cta2 from '../assests/cta2.png';
+import v1 from '../assests/v1.png';
+import v2 from '../assests/v2.png';
+import v3 from '../assests/v3.png';
+import v4 from '../assests/v4.png';
+import v5 from '../assests/v5.png';
+import logo from '../assests/logo.png';
 
 const capabilities = [
   {
     title: "Real-Time Monitoring",
     desc: "Live carbon emission tracking directly from mine extraction metrics, enabling prompt responses to any spike or anomaly.",
-    // IMAGE
-    img: "/src/assests/cap1.png",
+    img: cap1,
     left: true,
   },
   {
     title: "Automated Reporting",
     desc: "Automatically generates detailed reports on emissions, compliance, and plant performance, ensuring seamless regulatory oversight.",
-    // IMAGE
-    img: "/src/assests/cap2.png",
+    img: cap2,
     left: false,
   },
   {
     title: "Nationwide Compliance Tracking",
     desc: "Monitor and enforce compliance with environmental regulations, standards, and private mandates nationwide.",
-    // IMAGE
-    img: "/src/assests/cap3.png",
+    img: cap3,
     left: true,
   },
   {
     title: "Data Verification and Accuracy",
     desc: "Ensure the integrity and reliability of all data with built-in verification processes that flag inconsistencies and errors.",
-    // IMAGEts/
-    img: "/src/assests/cap4.png",
+    img: cap4,
     left: false,
   },
   {
     title: "Historical Data Analysis",
     desc: "Access and analyze historical emission data to identify trends, patterns, and opportunities for improvement.",
-    // IMAGE
-    img: "/src/assests/cap5.png",
+    img: cap5,
     left: true,
   },
   {
     title: "User-Friendly Dashboard",
     desc: "Navigate effortlessly with an intuitive dashboard designed for both government officials and mine operators.",
-    // IMAGE
-    img: "/src/assests/cap6.png",
+    img: cap6,
     left: false,
   },
   {
     title: "Custom Alerts and Notification",
     desc: "Receive custom alerts for critical events, such as emission spikes or non-compliance, ensuring timely action.",
-    // IMAGE
-    img: "/src/assests/cap7.png",
+    img: cap7,
     left: true,
   },
 ];
@@ -57,20 +72,17 @@ const impactStats = [
   {
     value: "500+",
     label: "Coal Mines Monitored Nationwide.",
-    // IMAGE
-    img: "/src/assests/diff1.png",
+    img: diff1,
   },
   {
     value: "10%",
     label: "Reduction in Carbon Emissions Over 2 Years.",
-    // IMAGE
-    img: "/src/assests/diff2.png",
+    img: diff2,
   },
   {
     value: "100%",
     label: "Compliance rate Achieved in 2023.",
-    // IMAGE
-    img: "/src/assests/diff3.png",
+    img: diff3,
   },
 ];
 
@@ -80,8 +92,7 @@ const testimonials = [
     name: "Rosita Roy",
     role: "Plant Manager",
     company: "XYZ Coal Mine",
-    // IMAGE
-    avatar: "/src/assests/tes1.png",
+    avatar: tes1,
   },
 ];
 
@@ -89,9 +100,16 @@ export default function LandingPage({ onEnterDashboard, onNavigateRegister }) {
   const [slide, setSlide] = useState(0);
 
   const heroSlides = [
-    { image: "/src/assests/c1.png" },
-    { image: "/src/assests/c2.png" },
-    { image: "/src/assests/c3.png" },
+    { image: c1 },
+    { image: c2 },
+    { image: c3 },
+  ];
+
+  const visionClusterImages = [
+    { cls: "absolute top-0 left-1/4 w-16 h-16", image: v1 },
+    { cls: "absolute bottom-0 left-1/4 w-16 h-16", image: v2 },
+    { cls: "absolute top-4 right-1/4 w-14 h-14", image: v3 },
+    { cls: "absolute bottom-4 right-1/4 w-14 h-14", image: v4 },
   ];
 
   return (
@@ -148,12 +166,12 @@ export default function LandingPage({ onEnterDashboard, onNavigateRegister }) {
           <button className="flex items-center gap-3 bg-[#00FF00] hover:bg-[#00FF00] text-black font-bold px-8 py-4 rounded-xl text-sm transition">
             Calculate carbon footprint
             {/* IMAGE' */}
-            <img src="/src/assests/cta1.png" alt="" className="w-8 h-8 object-contain" onError={e => e.target.style.display='none'} />
+            <img src={cta1} alt="" className="w-8 h-8 object-contain" onError={e => e.target.style.display='none'} />
           </button>
           <button className="flex items-center gap-3 bg-[#00FF00] hover:bg-[#00FF00] text-black font-bold px-8 py-4 rounded-xl text-sm transition">
             Monitor carbon footprint
             {/* IMAGE*/}
-            <img src="/src/assests/cta2.png" alt="" className="w-8 h-8 object-contain" onError={e => e.target.style.display='none'} />
+            <img src={cta2} alt="" className="w-8 h-8 object-contain" onError={e => e.target.style.display='none'} />
           </button>
         </div>
       </section>
@@ -179,16 +197,11 @@ export default function LandingPage({ onEnterDashboard, onNavigateRegister }) {
           <div className="relative flex items-center justify-center h-64">
             {/* IMAGE: */}
             <div className="w-24 h-24 rounded-full border-2 border-[#00FF00]/40 overflow-hidden bg-slate-800 z-10">
-              <img src="/src/assests/v5.png" alt="" className="w-full h-full object-cover" onError={e => { e.target.parentElement.style.background='#1e293b'; }} />
+              <img src={v5} alt="" className="w-full h-full object-cover" onError={e => { e.target.parentElement.style.background='#1e293b'; }} />
             </div>
-            {[
-              { cls: "absolute top-0 left-1/4 w-16 h-16", img: "v1.png" },
-              { cls: "absolute bottom-0 left-1/4 w-16 h-16", img: "v2.png" },
-              { cls: "absolute top-4 right-1/4 w-14 h-14", img: "v3.png" },
-              { cls: "absolute bottom-4 right-1/4 w-14 h-14", img: "v4.png" },
-            ].map(({ cls, img }) => (
-              <div key={img} className={`${cls} rounded-full border border-[#00FF00]/30 overflow-hidden bg-slate-800`}>
-                <img src={`/src/assests/${img}`} alt="" className="w-full h-full object-cover" onError={e => { e.target.parentElement.style.background='#1e293b'; }} />
+            {visionClusterImages.map(({ cls, image }, index) => (
+              <div key={index} className={`${cls} rounded-full border border-[#00FF00]/30 overflow-hidden bg-slate-800`}>
+                <img src={image} alt="" className="w-full h-full object-cover" onError={e => { e.target.parentElement.style.background='#1e293b'; }} />
               </div>
             ))}
           </div>
@@ -270,7 +283,7 @@ export default function LandingPage({ onEnterDashboard, onNavigateRegister }) {
           {/* Logo + desc */}
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2">
-              <img src="/src/assests/logo.png" alt="Sudhar" className="w-8 h-8 object-contain" />
+              <img src={logo} alt="Sudhar" className="w-8 h-8 object-contain" />
               <span className="text-[#00FF00] font-bold text-sm">Sudhar</span>
             </div>
             <p className="leading-relaxed">

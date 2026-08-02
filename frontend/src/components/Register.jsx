@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { buildApiUrl } from '../lib/api';
 import { HardHat, Building2, ChevronRight } from 'lucide-react';
+import registerBackground from '../assests/register.png';
 
 const MINES = [
   { id: 'M001', name: 'Jharia Coalfield' },
@@ -87,7 +88,7 @@ export default function Register({ onRegistrationComplete }) {
     return (
       <div
         className="min-h-screen flex items-center justify-center relative"
-        style={{ backgroundImage: "url('/src/assests/register.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+        style={{ backgroundImage: `url(${registerBackground})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
       >
         <div className="absolute inset-0 bg-[#11161d]/70 backdrop-blur-sm" />
         <div className="relative z-10 text-center space-y-8 px-4">
@@ -132,7 +133,7 @@ export default function Register({ onRegistrationComplete }) {
   return (
     <div
       className="min-h-screen flex items-center justify-center relative py-12"
-      style={{ backgroundImage: "url('/src/assests/register.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+      style={{ backgroundImage: `url(${registerBackground})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
     >
       <div className="absolute inset-0 bg-[#11161d]/70 backdrop-blur-sm" />
       <div className="relative z-10 w-full max-w-2xl px-4 space-y-6">
