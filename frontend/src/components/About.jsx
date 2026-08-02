@@ -12,7 +12,7 @@ export default function About({ onNavigateRegister }) {
       {/* ── Hero Section ── */}
       <div className="space-y-6">
         <h1 className="text-4xl font-extrabold italic text-center text-slate-100">
-          About <span className="text-emerald-400">SUDHAR</span>
+          About <span className="text-[#00FF00]">SUDHAR</span>
         </h1>
 
         {/* Full hero image */}
@@ -26,7 +26,7 @@ export default function About({ onNavigateRegister }) {
       {/* ── Mission ── */}
       <div className="space-y-4 max-w-2xl">
         <h2 className="text-2xl font-bold">
-          <span className="italic text-emerald-400">Our Mission</span> is to...
+          <span className="italic text-[#00FF00]">Our Mission</span> is to...
         </h2>
         <p className="text-sm text-slate-300 leading-relaxed">
           provide accurate and real-time data on the carbon footprint produced by coal mines across the nation, enabling informed decisions for a sustainable future.
@@ -53,7 +53,7 @@ export default function About({ onNavigateRegister }) {
         </div>
 
         <div className="bg-[#252d3a] p-6 rounded-2xl border border-slate-700 text-left max-w-2xl mx-auto space-y-2 mt-6">
-          <span className="text-xs font-bold text-emerald-400">Conception of the Idea</span>
+          <span className="text-xs font-bold text-[#00FF00]">Conception of the Idea</span>
           <p className="text-xs text-slate-300 leading-relaxed">
             The rising global concern over carbon emissions and their impact on climate change led to the conception of our project. Our team recognized the need for a comprehensive platform to monitor the carbon footprint produced by coal mines, aiming to drive actionable insights and promote sustainability.
           </p>

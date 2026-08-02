@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { HardHat, Send, CheckCircle2, User, BarChart3, ClipboardList } from 'lucide-react';
 
 const MINES = [
@@ -24,6 +24,16 @@ export default function WorkerDashboard({ userProfile }) {
   const [successMsg, setSuccessMsg] = useState('');
   const [submittedEntries, setSubmittedEntries] = useState([]);
 
+  useEffect(() => { fetchHistory(); }, []);
+
+  const fetchHistory = async () => {
+    try {
+      const res = await fetch(`http://localhost:5000/api/entries?mineId=${userProfile?.mineId || mineId}`);
+      const data = await res.json();
+      setSubmittedEntries(data.entries || []);
+    } catch {}
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -43,7 +53,7 @@ export default function WorkerDashboard({ userProfile }) {
       const data = await res.json();
       if (data.success) {
         setSuccessMsg(`Entry submitted! Footprint: ${data.entryRecord.calculatedFootprinttCO2e} tCO2e`);
-        setSubmittedEntries(prev => [data.entryRecord, ...prev]);
+        fetchHistory();
         setCoalExtractedTons('');
         setDieselUsedLiters('');
         setElectricityKWh('');
@@ -134,7 +144,7 @@ export default function WorkerDashboard({ userProfile }) {
         <div className="bg-[#1a212b] p-6 rounded-2xl border border-slate-800 space-y-4">
           <h2 className="text-sm font-bold text-slate-200">My Submitted Entries</h2>
           {submittedEntries.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-8">No entries submitted yet in this session.</p>
+            <p className="text-xs text-slate-400 text-center py-8">No entries submitted yet.</p>
           ) : (
             <div className="space-y-3">
               {submittedEntries.map(entry => (

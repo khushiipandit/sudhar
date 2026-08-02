@@ -9,6 +9,7 @@ export default function Dashboard({ userProfile }) {
   const [data, setData] = useState(null);
   const [selectedMine, setSelectedMine] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [entries, setEntries] = useState([]);
 
   // If official has an assigned mine, filter to that mine
@@ -34,6 +35,7 @@ export default function Dashboard({ userProfile }) {
       }
     } catch (err) {
       console.error("Error connecting to backend:", err);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -52,9 +54,14 @@ export default function Dashboard({ userProfile }) {
     }
   };
 
-  if (loading || !data) {
-    return <div className="text-center py-20 text-emerald-400 font-medium text-sm">Loading Live Carbon Analytics...</div>;
-  }
+  if (loading) return <div className="text-center py-20 text-emerald-400 font-medium text-sm">Loading Live Carbon Analytics...</div>;
+  if (error || !data) return (
+    <div className="text-center py-20 space-y-3">
+      <p className="text-red-400 font-medium text-sm">⚠ Could not connect to backend (localhost:5000)</p>
+      <p className="text-slate-400 text-xs">Make sure the backend server is running: <code className="text-emerald-400">cd backend && node server.js</code></p>
+      <button onClick={() => { setError(false); setLoading(true); fetchData(); }} className="mt-2 px-4 py-2 bg-emerald-500 text-slate-950 text-xs font-bold rounded-lg">Retry</button>
+    </div>
+  );
 
   const displayMines = assignedMineId
     ? data.mines.filter(m => m.id === assignedMineId)

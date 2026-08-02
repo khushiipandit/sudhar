@@ -23,38 +23,64 @@ const MINISTRIES = [
 ];
 
 export default function Register({ onRegistrationComplete }) {
-  const [role, setRole] = useState(null); // 'worker' | 'official'
+  const [role, setRole] = useState(null);
   const [step, setStep] = useState(1);
+  const [submitError, setSubmitError] = useState('');
+  const [done, setDone] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '', dob: '', gender: 'Male', homeAddress: '',
-    phone: '', personalEmail: '',
-    // worker fields
+    phone: '', personalEmail: '', password: '',
     employeeId: '', dept: 'Mining Operations', jobTitle: 'Miner', empType: 'Full-Time', mineId: 'M001', mineName: 'Jharia Coalfield',
-    // official fields
     officialId: '', designation: '', ministry: 'Ministry of Coal', assignedMineId: 'M001', assignedMineName: 'Jharia Coalfield',
   });
 
   const set = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
-
   const totalSteps = 3;
+  const inputCls = "w-full bg-white/10 border border-white/20 p-2.5 rounded-lg text-slate-100 outline-none focus:border-emerald-400 placeholder:text-slate-400 text-xs";
+  const labelCls = "text-slate-200 font-semibold text-xs";
 
-  const handleNext = (e) => {
+  const handleNext = async (e) => {
     e.preventDefault();
-    if (step < totalSteps) {
-      setStep(s => s + 1);
-    } else {
-      const profile = {
-        ...formData,
-        role,
-        mineId: role === 'worker' ? formData.mineId : formData.assignedMineId,
-        mineName: role === 'worker' ? formData.mineName : formData.assignedMineName,
-      };
-      onRegistrationComplete(role, profile);
+    setSubmitError('');
+    if (step < totalSteps) { setStep(s => s + 1); return; }
+
+    const profile = {
+      ...formData,
+      role,
+      mineId: role === 'worker' ? formData.mineId : formData.assignedMineId,
+      mineName: role === 'worker' ? formData.mineName : formData.assignedMineName,
+    };
+    try {
+      const res = await fetch('http://localhost:5000/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profile),
+      });
+      const json = await res.json();
+      if (!res.ok) { setSubmitError(json.error || 'Registration failed'); return; }
+      setDone(true);
+    } catch {
+      setSubmitError('Cannot connect to server. Is the backend running?');
     }
   };
 
-  const inputCls = "w-full bg-white/10 border border-white/20 p-2.5 rounded-lg text-slate-100 outline-none focus:border-emerald-400 placeholder:text-slate-400 text-xs";
-  const labelCls = "text-slate-200 font-semibold text-xs";
+  if (done) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-4 p-10 bg-[#1a212b] rounded-3xl border border-slate-700 max-w-sm">
+          <div className="text-4xl">✅</div>
+          <h2 className="text-xl font-extrabold text-[#00FF00]">Registration Successful!</h2>
+          <p className="text-xs text-slate-300">Your account has been created. Please login using your email and password.</p>
+          <button
+            onClick={onRegistrationComplete}
+            className="px-6 py-2 bg-[#00FF00] hover:bg-[#00FF00] text-slate-950 text-xs font-bold rounded-lg"
+          >
+            Go to Login
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!role) {
     return (
@@ -65,7 +91,7 @@ export default function Register({ onRegistrationComplete }) {
         <div className="absolute inset-0 bg-[#11161d]/70 backdrop-blur-sm" />
         <div className="relative z-10 text-center space-y-8 px-4">
           <div>
-            <h1 className="text-3xl font-extrabold italic text-emerald-400">Join SUDHAR</h1>
+            <h1 className="text-3xl font-extrabold italic text-[#00FF00]">Join SUDHAR</h1>
             <p className="text-xs text-slate-300 mt-2">Select your role to begin registration</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-6 justify-center">
@@ -85,9 +111,9 @@ export default function Register({ onRegistrationComplete }) {
 
             <button
               onClick={() => setRole('official')}
-              className="flex flex-col items-center gap-4 p-8 bg-white/10 hover:bg-white/20 border border-white/20 hover:border-emerald-400 rounded-3xl transition-all w-64 group"
+              className="flex flex-col items-center gap-4 p-8 bg-white/10 hover:bg-white/20 border border-white/20 hover:border-[#00FF00] rounded-3xl transition-all w-64 group"
             >
-              <div className="p-4 bg-emerald-500/20 text-emerald-400 rounded-2xl group-hover:scale-110 transition-transform">
+              <div className="p-4 bg-emerald-500/20 text-[#00FF00] rounded-2xl group-hover:scale-110 transition-transform">
                 <Building2 className="w-10 h-10" />
               </div>
               <div>
@@ -116,9 +142,8 @@ export default function Register({ onRegistrationComplete }) {
           <p className="text-xs text-slate-300">Fill in your details to access the monitoring system</p>
         </div>
 
-        {/* Step Indicator */}
         <div className="flex justify-between bg-white/10 p-2 rounded-xl border border-white/20 text-xs font-bold">
-          {['Personal', 'Contact', role === 'worker' ? 'Employment' : 'Official Details'].map((label, i) => (
+          {['Personal', 'Contact & Password', role === 'worker' ? 'Employment' : 'Official Details'].map((label, i) => (
             <div key={i} className={`flex-1 text-center py-2 rounded-lg transition ${step === i + 1 ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`}>
               Step {i + 1}: {label}
             </div>
@@ -158,6 +183,10 @@ export default function Register({ onRegistrationComplete }) {
               <div className="space-y-1">
                 <label className={labelCls}>Personal Email Address*</label>
                 <input type="email" required placeholder="name@domain.com" value={formData.personalEmail} onChange={e => set('personalEmail', e.target.value)} className={inputCls} />
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <label className={labelCls}>Create Password*</label>
+                <input type="password" required minLength={6} placeholder="Min. 6 characters" value={formData.password} onChange={e => set('password', e.target.value)} className={inputCls} />
               </div>
             </div>
           )}
@@ -236,6 +265,8 @@ export default function Register({ onRegistrationComplete }) {
               </div>
             </div>
           )}
+
+          {submitError && <p className="text-xs text-red-400 text-center">{submitError}</p>}
 
           <div className="flex justify-between pt-4 border-t border-white/20">
             <div className="flex gap-2">

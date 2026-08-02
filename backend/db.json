@@ -1,0 +1,98 @@
+{
+  "users": [
+    {
+      "fullName": "Khushi Gautam",
+      "dob": "2001-07-23",
+      "gender": "Female",
+      "homeAddress": "Varanasi",
+      "phone": "7668913401",
+      "personalEmail": "khushi67@gmail.com",
+      "password": "7668913",
+      "employeeId": "",
+      "dept": "Mining Operations",
+      "jobTitle": "Miner",
+      "empType": "Full-Time",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "officialId": "GOV123456",
+      "designation": "Joint Secretary",
+      "ministry": "Ministry of Coal",
+      "assignedMineId": "M001",
+      "assignedMineName": "Jharia Coalfield",
+      "role": "official",
+      "id": "U-1785646572618"
+    },
+    {
+      "fullName": "Subhash Pandey",
+      "dob": "2002-06-10",
+      "gender": "Male",
+      "homeAddress": "Meerut",
+      "phone": "9897838344",
+      "personalEmail": "subhash11@gmail.com",
+      "password": "9897838344",
+      "employeeId": "EMP123456",
+      "dept": "Mining Operations",
+      "jobTitle": "Miner",
+      "empType": "Full-Time",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "officialId": "",
+      "designation": "",
+      "ministry": "Ministry of Coal",
+      "assignedMineId": "M001",
+      "assignedMineName": "Jharia Coalfield",
+      "role": "worker",
+      "id": "U-1785646695215"
+    }
+  ],
+  "entries": [
+    {
+      "id": "E-1785646480010",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "coalExtractedTons": 1500,
+      "dieselUsedLiters": 5000,
+      "electricityKWh": 14000,
+      "calculatedFootprinttCO2e": 24.88,
+      "date": "2026-08-02",
+      "submittedBy": "Subhash Pnadey",
+      "employeeId": "EMP123456"
+    },
+    {
+      "id": "E-1785646726799",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "coalExtractedTons": 15000,
+      "dieselUsedLiters": 5000,
+      "electricityKWh": 13000,
+      "calculatedFootprinttCO2e": 24.09,
+      "date": "2026-08-02",
+      "submittedBy": "Subhash Pandey",
+      "employeeId": "EMP123456"
+    },
+    {
+      "id": "E-1785649243049",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "coalExtractedTons": 5600,
+      "dieselUsedLiters": 5600,
+      "electricityKWh": 12000,
+      "calculatedFootprinttCO2e": 24.86,
+      "date": "2026-08-02",
+      "submittedBy": "Subhash Pandey",
+      "employeeId": "EMP123456"
+    },
+    {
+      "id": "E-1785651420168",
+      "mineId": "M001",
+      "mineName": "Jharia Coalfield",
+      "coalExtractedTons": 20000,
+      "dieselUsedLiters": 3500,
+      "electricityKWh": 11000,
+      "calculatedFootprinttCO2e": 18.44,
+      "date": "2026-08-02",
+      "submittedBy": "Subhash Pandey",
+      "employeeId": "EMP123456"
+    }
+  ]
+}

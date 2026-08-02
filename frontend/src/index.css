@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+html, body, #root {
+  background-color: #0d1117;
+  color: white;
+}
 /* Custom Scrollbar for Dashboard tables & dark theme tweaks */
 ::-webkit-scrollbar {
   width: 8px;
