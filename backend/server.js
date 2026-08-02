@@ -4,18 +4,32 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
-app.use(cors({ origin: ['http://localhost:5173', 'http://localhost:5174'] }));
+app.use(cors());
 app.use(express.json());
 
 // ── Persistence helpers ──
-const DB_PATH = path.join(__dirname, 'db.json');
+const LOCAL_DB_PATH = path.join(__dirname, 'db.json');
+const DB_PATH = process.env.VERCEL
+  ? path.join('/tmp', 'sudhar-db.json')
+  : LOCAL_DB_PATH;
+
+function ensureDBFile() {
+  if (fs.existsSync(DB_PATH)) return;
+  if (process.env.VERCEL && fs.existsSync(LOCAL_DB_PATH)) {
+    fs.copyFileSync(LOCAL_DB_PATH, DB_PATH);
+    return;
+  }
+
+  fs.writeFileSync(DB_PATH, JSON.stringify({ users: [], entries: [] }, null, 2));
+}
 
 function loadDB() {
-  if (!fs.existsSync(DB_PATH)) return { users: [], entries: [] };
+  ensureDBFile();
   try { return JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch { return { users: [], entries: [] }; }
 }
 
 function saveDB(db) {
+  ensureDBFile();
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
 }
 
@@ -248,5 +262,9 @@ app.post('/api/entry', (req, res) => {
   res.json({ success: true, message: 'Entry submitted successfully!', entryRecord });
 });
 
-const PORT = 5000;
-app.listen(PORT, () => console.log(`Sudhar Backend running on http://localhost:${PORT}`));
+module.exports = app;
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => console.log(`Sudhar Backend running on http://localhost:${PORT}`));
+}

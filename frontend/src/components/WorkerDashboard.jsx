@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { HardHat, Send, CheckCircle2, User, BarChart3, ClipboardList } from 'lucide-react';
+import { buildApiUrl } from '../lib/api';
 
 const MINES = [
   { id: 'M001', name: 'Jharia Coalfield' },
@@ -28,7 +29,7 @@ export default function WorkerDashboard({ userProfile }) {
 
   const fetchHistory = async () => {
     try {
-      const res = await fetch(`http://localhost:5000/api/entries?mineId=${userProfile?.mineId || mineId}`);
+      const res = await fetch(buildApiUrl(`/api/entries?mineId=${userProfile?.mineId || mineId}`));
       const data = await res.json();
       setSubmittedEntries(data.entries || []);
     } catch {}
@@ -37,7 +38,7 @@ export default function WorkerDashboard({ userProfile }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:5000/api/entry', {
+      const res = await fetch(buildApiUrl('/api/entry'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

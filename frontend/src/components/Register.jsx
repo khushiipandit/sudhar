@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildApiUrl } from '../lib/api';
 import { HardHat, Building2, ChevronRight } from 'lucide-react';
 
 const MINES = [
@@ -51,7 +52,7 @@ export default function Register({ onRegistrationComplete }) {
       mineName: role === 'worker' ? formData.mineName : formData.assignedMineName,
     };
     try {
-      const res = await fetch('http://localhost:5000/api/register', {
+      const res = await fetch(buildApiUrl('/api/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profile),

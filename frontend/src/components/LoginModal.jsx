@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildApiUrl } from '../lib/api';
 import { X } from 'lucide-react';
 
 export default function LoginModal({ onLogin, onClose, onGoRegister }) {
@@ -12,7 +13,7 @@ export default function LoginModal({ onLogin, onClose, onGoRegister }) {
     setError('');
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/login', {
+      const res = await fetch(buildApiUrl('/api/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ personalEmail: email, password }),

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, Activity, Flame, ShieldAlert, BarChart3, MapPin, RefreshCw } from 'lucide-react';
 import IndiaMap from './IndiaMap';
 import TrendChart from './TrendChart';
+import { buildApiUrl } from '../lib/api';
 
 export default function Dashboard({ userProfile }) {
   const [timeline, setTimeline] = useState('last_month');
@@ -23,7 +24,7 @@ export default function Dashboard({ userProfile }) {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/mines?timeline=${timeline}`);
+      const res = await fetch(buildApiUrl(`/api/mines?timeline=${timeline}`));
       const json = await res.json();
       setData(json);
       // Auto-select assigned mine if official
@@ -44,8 +45,8 @@ export default function Dashboard({ userProfile }) {
   const fetchEntries = async () => {
     try {
       const url = assignedMineId
-        ? `http://localhost:5000/api/entries?mineId=${assignedMineId}`
-        : 'http://localhost:5000/api/entries';
+        ? buildApiUrl(`/api/entries?mineId=${assignedMineId}`)
+        : buildApiUrl('/api/entries');
       const res = await fetch(url);
       const json = await res.json();
       setEntries(json.entries || []);
@@ -56,9 +57,9 @@ export default function Dashboard({ userProfile }) {
 
   if (loading) return <div className="text-center py-20 text-emerald-400 font-medium text-sm">Loading Live Carbon Analytics...</div>;
   if (error || !data) return (
-    <div className="text-center py-20 space-y-3">
-      <p className="text-red-400 font-medium text-sm">⚠ Could not connect to backend (localhost:5000)</p>
-      <p className="text-slate-400 text-xs">Make sure the backend server is running: <code className="text-emerald-400">cd backend && node server.js</code></p>
+      <div className="text-center py-20 space-y-3">
+      <p className="text-red-400 font-medium text-sm">⚠ Could not connect to the API service</p>
+      <p className="text-slate-400 text-xs">For local development, make sure the backend server is running: <code className="text-emerald-400">cd backend && node server.js</code></p>
       <button onClick={() => { setError(false); setLoading(true); fetchData(); }} className="mt-2 px-4 py-2 bg-emerald-500 text-slate-950 text-xs font-bold rounded-lg">Retry</button>
     </div>
   );
