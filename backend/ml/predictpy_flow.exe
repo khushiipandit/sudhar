@@ -1,0 +1,28 @@
+Node.js
+      │
+      ▼
+predict.py
+
+↓
+
+Load model.pkl
+
+↓
+
+Receive Coal, Diesel, Electricity
+
+↓
+
+Create DataFrame
+
+↓
+
+Predict
+
+↓
+
+Print Result
+
+↓
+
+Node.js receives prediction

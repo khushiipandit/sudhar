@@ -1,3 +1,4 @@
+const { spawn } = require("child_process");
 const pool = require("./db");
 pool.query("SELECT current_database()", (err, result) => {
   console.log("DATABASE:", result.rows[0].current_database);
@@ -405,6 +406,134 @@ app.get('/api/mines/list', (req, res) => {
   res.json({ mines: coalMines.map(m => ({ id: m.id, name: m.name })) });
 });
 
+// ── Dashboard summary ──
+app.get('/api/dashboard/summary', async (req, res) => {
+  try {
+    const [summaryResult, mineWiseResult, dailyResult] = await Promise.all([
+      pool.query(
+        `SELECT
+          COUNT(*)                                      AS total_entries,
+          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS total_carbon,
+          COALESCE(AVG(calculated_footprint_tco2e), 0)  AS average_carbon,
+          COALESCE(MAX(calculated_footprint_tco2e), 0)  AS highest_carbon,
+          COALESCE(MIN(calculated_footprint_tco2e), 0)  AS lowest_carbon
+        FROM entries`
+      ),
+      pool.query(
+        `SELECT
+          mine_id,
+          COUNT(*)                                      AS entries,
+          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS total_carbon,
+          COALESCE(AVG(calculated_footprint_tco2e), 0)  AS average_carbon
+        FROM entries
+        GROUP BY mine_id`
+      ),
+      pool.query(
+        `SELECT
+          entry_date::text                              AS date,
+          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS carbon
+        FROM entries
+        GROUP BY entry_date
+        ORDER BY entry_date ASC`
+      ),
+    ]);
+
+    const s = summaryResult.rows[0];
+
+    const mineWiseTotals = mineWiseResult.rows.map(row => {
+      const mine = coalMines.find(m => m.id === row.mine_id);
+      return {
+        mineId:        row.mine_id,
+        mineName:      mine ? mine.name : row.mine_id,
+        entries:       Number(row.entries),
+        totalCarbon:   roundTo(Number(row.total_carbon), 2),
+        averageCarbon: roundTo(Number(row.average_carbon), 2),
+      };
+    });
+
+    res.json({
+      summary: {
+        totalEntries:  Number(s.total_entries),
+        totalCarbon:   roundTo(Number(s.total_carbon), 2),
+        averageCarbon: roundTo(Number(s.average_carbon), 2),
+        highestCarbon: roundTo(Number(s.highest_carbon), 2),
+        lowestCarbon:  roundTo(Number(s.lowest_carbon), 2),
+      },
+      mineWiseTotals,
+      dailyTrend: dailyResult.rows.map(row => ({
+        date:   row.date,
+        carbon: roundTo(Number(row.carbon), 2),
+      })),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Dashboard anomalies ──
+app.get('/api/dashboard/anomalies', async (req, res) => {
+  try {
+    const [statsResult, latestResult] = await Promise.all([
+      pool.query(
+        `SELECT
+          mine_id,
+          AVG(calculated_footprint_tco2e)      AS mean_footprint,
+          STDDEV_POP(calculated_footprint_tco2e) AS stddev_footprint
+        FROM entries
+        GROUP BY mine_id`
+      ),
+      pool.query(
+        `SELECT DISTINCT ON (mine_id)
+          mine_id,
+          calculated_footprint_tco2e AS current_footprint
+        FROM entries
+        ORDER BY mine_id, entry_date DESC, entry_id DESC`
+      ),
+    ]);
+
+    const statsMap = new Map(
+      statsResult.rows.map(row => [
+        row.mine_id,
+        {
+          mean:   Number(row.mean_footprint),
+          stddev: Number(row.stddev_footprint),
+        },
+      ])
+    );
+
+    const anomalies = [];
+
+    for (const row of latestResult.rows) {
+      const stats = statsMap.get(row.mine_id);
+      if (!stats || stats.stddev === 0) continue;
+
+      const current  = Number(row.current_footprint);
+      const zScore   = (current - stats.mean) / stats.stddev;
+      const absZ     = Math.abs(zScore);
+
+      if (absZ < 2) continue;
+
+      const severity = absZ > 3 ? 'High' : 'Medium';
+      const mine     = coalMines.find(m => m.id === row.mine_id);
+
+      anomalies.push({
+        mineId:           row.mine_id,
+        mineName:         mine ? mine.name : row.mine_id,
+        currentFootprint: roundTo(current, 4),
+        averageFootprint: roundTo(stats.mean, 4),
+        zScore:           roundTo(zScore, 4),
+        severity,
+      });
+    }
+
+    res.json({ anomalies });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Entries ──
 app.get('/api/entries', async (req, res) => {
   try {
@@ -463,6 +592,41 @@ app.get('/api/entries', async (req, res) => {
 function validationError(res, field, message) {
   return res.status(400).json({ success: false, field, message });
 }
+
+function predictFootprint(coal, diesel, electricity) {
+  return new Promise((resolve, reject) => {
+
+    const python = spawn("/home/khushi/Videos/sudhar/Sudhar/backend/.venv/bin/python", [
+      "ml/predict.py",
+      coal,
+      diesel,
+      electricity
+    ]);
+
+    let result = "";
+    let error = "";
+
+    python.stdout.on("data", (data) => {
+      result += data.toString();
+    });
+
+    python.stderr.on("data", (data) => {
+      error += data.toString();
+    });
+
+    python.on("close", (code) => {
+
+      if (code !== 0) {
+        return reject(error);
+      }
+
+      resolve(parseFloat(result));
+
+    });
+
+  });
+}
+
 
 console.log("ENTRY ROUTE LOADED");
 app.post('/api/entry', async (req, res) => {
@@ -543,11 +707,17 @@ app.post('/api/entry', async (req, res) => {
       return validationError(res, 'date',
         `An entry for mine '${mineId}' on '${date}' has already been submitted by this worker.`);
 
-    // ── Calculate footprint ──
-    const coalCO2 = (coal   / 1_000_000) * 1.83;
-    const dieselCO2 = (diesel * 2.68) / 1000;
-    const elecCO2   = (elec   * 0.82) / 1000;
-    const totalCalculatedFootprint = Math.round((coalCO2 + dieselCO2 + elecCO2) * 100) / 100;
+    // // ── Calculate footprint ──
+    // const coalCO2 = (coal   / 1_000_000) * 1.83;
+    // const dieselCO2 = (diesel * 2.68) / 1000;
+    // const elecCO2   = (elec   * 0.82) / 1000;
+    // const totalCalculatedFootprint = Math.round((coalCO2 + dieselCO2 + elecCO2) * 100) / 100;
+
+    // ── Predict footprint using ML model ──
+    const totalCalculatedFootprint =
+      await predictFootprint(coal, diesel, elec);
+    console.log("Predicted Carbon Footprint:", totalCalculatedFootprint);
+
 
     // ── Save to PostgreSQL ──
     await pool.query(
@@ -1037,6 +1207,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     // HEADER BAND
     // ════════════════════════════════════════
     doc.rect(0, 0, W, 100).fill('#0f172a');
+    
 
     // Left: branding
     doc.fillColor('#10b981').fontSize(22).font('Helvetica-Bold').text('SUDHAR', 50, 18);
