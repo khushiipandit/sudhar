@@ -13,11 +13,11 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
 
-  const handleLogin = (profile) => {
-    setUserRole(profile.role);
-    setUserProfile(profile);
+  const handleLogin = (loginResponse) => {
+    setUserRole(loginResponse.role);
+    setUserProfile(loginResponse.profile);
     setShowLogin(false);
-    if (profile.role === 'worker') setCurrentPage('worker_dashboard');
+    if (loginResponse.role === 'worker') setCurrentPage('worker_dashboard');
     else setCurrentPage('dashboard');
   };
 

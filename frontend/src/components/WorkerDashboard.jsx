@@ -2,30 +2,29 @@ import React, { useState, useEffect } from 'react';
 import { HardHat, Send, CheckCircle2, User, BarChart3, ClipboardList } from 'lucide-react';
 import { buildApiUrl } from '../lib/api';
 
-const MINES = [
-  { id: 'M001', name: 'Jharia Coalfield' },
-  { id: 'M002', name: 'Korba Coalfield' },
-  { id: 'M003', name: 'Singrauli Coalfield' },
-  { id: 'M004', name: 'Raniganj Coalfield' },
-  { id: 'M005', name: 'Talcher Coalfield' },
-  { id: 'M006', name: 'Singareni Collieries' },
-  { id: 'M008', name: 'Ib Valley Coalfield' },
-  { id: 'M010', name: 'North Karanpura' },
-  { id: 'M011', name: 'Hasdeo Arand' },
-  { id: 'M012', name: 'Godavari Valley' },
-];
-
 export default function WorkerDashboard({ userProfile }) {
   const [activeTab, setActiveTab] = useState('entry');
-  const [mineId, setMineId] = useState(userProfile?.mineId || 'M001');
+  const [mines, setMines] = useState([]);
+  const [mineId, setMineId] = useState(userProfile?.mineId || '');
   const [coalExtractedTons, setCoalExtractedTons] = useState('');
   const [dieselUsedLiters, setDieselUsedLiters] = useState('');
   const [electricityKWh, setElectricityKWh] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [submittedEntries, setSubmittedEntries] = useState([]);
 
-  useEffect(() => { fetchHistory(); }, []);
+  useEffect(() => {
+    fetch(buildApiUrl('/api/mines/list'))
+      .then(r => r.json())
+      .then(data => {
+        setMines(data.mines || []);
+        if (!mineId && data.mines.length > 0) setMineId(data.mines[0].id);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => { if (mineId) fetchHistory(); }, [mineId]);
 
   const fetchHistory = async () => {
     try {
@@ -34,9 +33,11 @@ export default function WorkerDashboard({ userProfile }) {
       setSubmittedEntries(data.entries || []);
     } catch {}
   };
-
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
     try {
       const res = await fetch(buildApiUrl('/api/entry'), {
         method: 'POST',
@@ -58,9 +59,12 @@ export default function WorkerDashboard({ userProfile }) {
         setCoalExtractedTons('');
         setDieselUsedLiters('');
         setElectricityKWh('');
+      } else {
+        setErrorMsg(data.message || 'Submission failed. Please check your inputs.');
       }
     } catch (err) {
       console.error(err);
+      setErrorMsg('Cannot connect to server.');
     }
   };
 
@@ -105,6 +109,11 @@ export default function WorkerDashboard({ userProfile }) {
       {/* Data Entry Tab */}
       {activeTab === 'entry' && (
         <div className="space-y-4">
+          {errorMsg && (
+            <div className="p-4 bg-red-500/10 border border-red-500/30 text-red-400 text-xs rounded-xl flex items-center gap-2">
+              ⚠ {errorMsg}
+            </div>
+          )}
           {successMsg && (
             <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs rounded-xl flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" /> {successMsg}
@@ -114,7 +123,7 @@ export default function WorkerDashboard({ userProfile }) {
             <div className="space-y-1">
               <label className="text-slate-300 font-semibold">Coal Mine</label>
               <select value={mineId} onChange={e => setMineId(e.target.value)} className={inputCls}>
-                {MINES.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                {mines.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </div>
             <div className="space-y-1">

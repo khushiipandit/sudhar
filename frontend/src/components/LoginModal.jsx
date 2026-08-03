@@ -20,7 +20,8 @@ export default function LoginModal({ onLogin, onClose, onGoRegister }) {
       });
       const json = await res.json();
       if (!res.ok) { setError(json.error || 'Login failed'); return; }
-      onLogin(json.profile);
+      console.log(json);
+      onLogin(json);
     } catch {
       setError('Cannot connect to server. Is the backend running?');
     } finally {

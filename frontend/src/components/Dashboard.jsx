@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Activity, Flame, ShieldAlert, BarChart3, MapPin, RefreshCw } from 'lucide-react';
+import { Calendar, Activity, Flame, ShieldAlert, BarChart3, MapPin, RefreshCw, Download, FileText, ClipboardCheck } from 'lucide-react';
 import IndiaMap from './IndiaMap';
 import TrendChart from './TrendChart';
+import ComplianceReport from './ComplianceReport';
 import { buildApiUrl } from '../lib/api';
 
 export default function Dashboard({ userProfile }) {
@@ -12,14 +13,15 @@ export default function Dashboard({ userProfile }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [entries, setEntries] = useState([]);
-
-  // If official has an assigned mine, filter to that mine
-  const assignedMineId = userProfile?.assignedMineId || null;
+  const [showCompliance, setShowCompliance] = useState(false);
 
   useEffect(() => {
     fetchData();
-    fetchEntries();
   }, [timeline]);
+
+  useEffect(() => {
+    if (selectedMine) fetchEntries(selectedMine.id);
+  }, [selectedMine]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -27,12 +29,12 @@ export default function Dashboard({ userProfile }) {
       const res = await fetch(buildApiUrl(`/api/mines?timeline=${timeline}`));
       const json = await res.json();
       setData(json);
-      // Auto-select assigned mine if official
-      if (assignedMineId) {
-        const mine = json.mines.find(m => m.id === assignedMineId);
-        setSelectedMine(mine || json.mines[0]);
-      } else if (json.mines.length > 0 && !selectedMine) {
-        setSelectedMine(json.mines[0]);
+      if (json.mines.length > 0) {
+        const nextSelectedMine = selectedMine
+          ? json.mines.find(mine => mine.id === selectedMine.id)
+          : json.mines[0];
+
+        setSelectedMine(nextSelectedMine || json.mines[0]);
       }
     } catch (err) {
       console.error("Error connecting to backend:", err);
@@ -42,17 +44,31 @@ export default function Dashboard({ userProfile }) {
     }
   };
 
-  const fetchEntries = async () => {
+  const fetchEntries = async (mineId) => {
     try {
-      const url = assignedMineId
-        ? buildApiUrl(`/api/entries?mineId=${assignedMineId}`)
-        : buildApiUrl('/api/entries');
+      const url = mineId ? buildApiUrl(`/api/entries?mineId=${mineId}`) : buildApiUrl('/api/entries');
       const res = await fetch(url);
       const json = await res.json();
       setEntries(json.entries || []);
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const buildReportUrl = (format) => {
+    const params = new URLSearchParams();
+    if (selectedMine) params.set('mineId', selectedMine.id);
+    if (customDates.start && customDates.end) {
+      params.set('startDate', customDates.start);
+      params.set('endDate', customDates.end);
+    } else {
+      params.set('timeline', timeline);
+    }
+    return buildApiUrl(`/api/reports/${format}?${params.toString()}`);
+  };
+
+  const handleDownload = (format) => {
+    window.open(buildReportUrl(format), '_blank');
   };
 
   if (loading) return <div className="text-center py-20 text-emerald-400 font-medium text-sm">Loading Live Carbon Analytics...</div>;
@@ -64,15 +80,12 @@ export default function Dashboard({ userProfile }) {
     </div>
   );
 
-  const displayMines = assignedMineId
-    ? data.mines.filter(m => m.id === assignedMineId)
-    : data.mines;
-
-  const displaySummary = assignedMineId && displayMines.length > 0
+  const displayMines = data.mines;
+  const displaySummary = selectedMine
     ? {
-        totalMines: 1,
-        totalProductionMT: displayMines[0].actualProductionMT,
-        totalFootprinttCO2e: displayMines[0].currentFootprinttCO2e,
+        totalMines: data.summary.totalMines,
+        totalProductionMT: selectedMine.actualProductionMT,
+        totalFootprinttCO2e: selectedMine.currentFootprinttCO2e,
         carbonReductionTarget: data.summary.carbonReductionTarget,
       }
     : data.summary;
@@ -84,8 +97,8 @@ export default function Dashboard({ userProfile }) {
         <div>
           <h2 className="text-lg font-bold text-emerald-400 flex items-center gap-2">
             <Activity className="w-5 h-5" />
-            {assignedMineId
-              ? `${userProfile?.assignedMineName || 'Mine'} — Carbon Monitoring`
+            {selectedMine
+              ? `${selectedMine.name} — Carbon Monitoring`
               : 'National Carbon Footprint Monitoring'}
           </h2>
           <p className="text-[11px] text-slate-400">
@@ -112,7 +125,16 @@ export default function Dashboard({ userProfile }) {
             <span className="text-xs text-slate-500">to</span>
             <input type="date" className="bg-transparent text-xs text-slate-200 outline-none" value={customDates.end} onChange={e => setCustomDates({ ...customDates, end: e.target.value })} />
           </div>
-          <button onClick={() => { fetchData(); fetchEntries(); }} className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 text-slate-300" title="Refresh">
+          <button onClick={() => setShowCompliance(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-amber-400 border border-slate-700 hover:bg-slate-700 transition" title="Compliance Report">
+            <ClipboardCheck className="w-3.5 h-3.5" /> Compliance
+          </button>
+          <button onClick={() => handleDownload('csv')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-emerald-400 border border-slate-700 hover:bg-slate-700 transition" title="Download CSV">
+            <Download className="w-3.5 h-3.5" /> CSV
+          </button>
+          <button onClick={() => handleDownload('pdf')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-indigo-400 border border-slate-700 hover:bg-slate-700 transition" title="Download PDF">
+            <FileText className="w-3.5 h-3.5" /> PDF
+          </button>
+          <button onClick={() => { fetchData(); if (selectedMine) fetchEntries(selectedMine.id); }} className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 text-slate-300" title="Refresh">
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -194,7 +216,7 @@ export default function Dashboard({ userProfile }) {
         <div className="bg-[#1a212b] p-5 rounded-2xl border border-slate-800 space-y-4">
           <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-emerald-400" />
-            Recent Worker Submissions {assignedMineId ? `— ${userProfile?.assignedMineName}` : '(All Mines)'}
+            Recent Worker Submissions{selectedMine ? ` — ${selectedMine.name}` : ' (All Mines)'}
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-slate-300">
@@ -223,6 +245,14 @@ export default function Dashboard({ userProfile }) {
             </table>
           </div>
         </div>
+      )}
+      {showCompliance && (
+        <ComplianceReport
+          selectedMine={selectedMine}
+          timeline={timeline}
+          customDates={customDates}
+          onClose={() => setShowCompliance(false)}
+        />
       )}
     </div>
   );

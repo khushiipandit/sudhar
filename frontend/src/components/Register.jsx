@@ -1,20 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { buildApiUrl } from '../lib/api';
 import { HardHat, Building2, ChevronRight } from 'lucide-react';
 import registerBackground from '../assests/register.png';
-
-const MINES = [
-  { id: 'M001', name: 'Jharia Coalfield' },
-  { id: 'M002', name: 'Korba Coalfield' },
-  { id: 'M003', name: 'Singrauli Coalfield' },
-  { id: 'M004', name: 'Raniganj Coalfield' },
-  { id: 'M005', name: 'Talcher Coalfield' },
-  { id: 'M006', name: 'Singareni Collieries' },
-  { id: 'M008', name: 'Ib Valley Coalfield' },
-  { id: 'M010', name: 'North Karanpura' },
-  { id: 'M011', name: 'Hasdeo Arand' },
-  { id: 'M012', name: 'Godavari Valley' },
-];
 
 const MINISTRIES = [
   'Ministry of Coal',
@@ -29,12 +16,32 @@ export default function Register({ onRegistrationComplete }) {
   const [step, setStep] = useState(1);
   const [submitError, setSubmitError] = useState('');
   const [done, setDone] = useState(false);
+  const [mines, setMines] = useState([]);
   const [formData, setFormData] = useState({
     fullName: '', dob: '', gender: 'Male', homeAddress: '',
     phone: '', personalEmail: '', password: '',
-    employeeId: '', dept: 'Mining Operations', jobTitle: 'Miner', empType: 'Full-Time', mineId: 'M001', mineName: 'Jharia Coalfield',
-    officialId: '', designation: '', ministry: 'Ministry of Coal', assignedMineId: 'M001', assignedMineName: 'Jharia Coalfield',
+    employeeId: '', dept: 'Mining Operations', jobTitle: 'Miner', empType: 'Full-Time', mineId: '', mineName: '',
+    officialId: '', designation: '', ministry: 'Ministry of Coal', assignedMineId: '', assignedMineName: '',
   });
+
+  useEffect(() => {
+    fetch(buildApiUrl('/api/mines/list'))
+      .then(r => r.json())
+      .then(data => {
+        const list = data.mines || [];
+        setMines(list);
+        if (list.length > 0) {
+          setFormData(prev => ({
+            ...prev,
+            mineId: list[0].id,
+            mineName: list[0].name,
+            assignedMineId: list[0].id,
+            assignedMineName: list[0].name,
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const set = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
   const totalSteps = 3;
@@ -42,9 +49,12 @@ export default function Register({ onRegistrationComplete }) {
   const labelCls = "text-slate-200 font-semibold text-xs";
 
   const handleNext = async (e) => {
+  console.log("HANDLE NEXT CALLED");
     e.preventDefault();
     setSubmitError('');
     if (step < totalSteps) { setStep(s => s + 1); return; }
+
+    console.log("STEP 3 REACHED");
 
     const profile = {
       ...formData,
@@ -53,19 +63,24 @@ export default function Register({ onRegistrationComplete }) {
       mineName: role === 'worker' ? formData.mineName : formData.assignedMineName,
     };
     try {
+      console.log("ABOUT TO CALL API");
+      console.log(buildApiUrl('/api/register'));
       const res = await fetch(buildApiUrl('/api/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profile),
       });
+  
+      console.log("FETCH COMPLETED");
+
       const json = await res.json();
       if (!res.ok) { setSubmitError(json.error || 'Registration failed'); return; }
       setDone(true);
-    } catch {
-      setSubmitError('Cannot connect to server. Is the backend running?');
-    }
+    } catch (err) {
+      console.error(err);
+      setSubmitError("Cannot connect to server. Is the backend running?");
+}
   };
-
   if (done) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -223,13 +238,13 @@ export default function Register({ onRegistrationComplete }) {
                 <select
                   value={formData.mineId}
                   onChange={e => {
-                    const mine = MINES.find(m => m.id === e.target.value);
+                    const mine = mines.find(m => m.id === e.target.value);
                     set('mineId', e.target.value);
                     set('mineName', mine?.name || '');
                   }}
                   className={inputCls}
                 >
-                  {MINES.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {mines.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
               </div>
             </div>
@@ -256,13 +271,13 @@ export default function Register({ onRegistrationComplete }) {
                 <select
                   value={formData.assignedMineId}
                   onChange={e => {
-                    const mine = MINES.find(m => m.id === e.target.value);
+                    const mine = mines.find(m => m.id === e.target.value);
                     set('assignedMineId', e.target.value);
                     set('assignedMineName', mine?.name || '');
                   }}
                   className={inputCls}
                 >
-                  {MINES.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {mines.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
               </div>
             </div>

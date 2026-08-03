@@ -93,6 +93,18 @@
       "date": "2026-08-02",
       "submittedBy": "Subhash Pandey",
       "employeeId": "EMP123456"
+    },
+    {
+      "id": "E-1785677455837",
+      "mineId": "M010",
+      "mineName": "North Karanpura",
+      "coalExtractedTons": 7800,
+      "dieselUsedLiters": 4500,
+      "electricityKWh": 15000,
+      "calculatedFootprinttCO2e": 24.37,
+      "date": "2026-08-02",
+      "submittedBy": "Worker",
+      "employeeId": ""
     }
   ]
 }
