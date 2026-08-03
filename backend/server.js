@@ -1,7 +1,8 @@
+const path = require("path");
 const { spawn } = require("child_process");
 const pool = require("./db");
 pool.query("SELECT current_database()", (err, result) => {
-  console.log("DATABASE:", result.rows[0].current_database);
+  console.log("DATABASE :", result.rows[0].current_database);
 });
 const express = require('express');
 const cors = require('cors');
@@ -596,12 +597,17 @@ function validationError(res, field, message) {
 function predictFootprint(coal, diesel, electricity) {
   return new Promise((resolve, reject) => {
 
-    const python = spawn("/home/khushi/Videos/sudhar/Sudhar/backend/.venv/bin/python", [
-      "ml/predict.py",
-      coal,
-      diesel,
-      electricity
-    ]);
+    const pythonScript = path.join(__dirname, "ml", "predict.py");
+
+    const python = spawn(
+      "/home/khushi/Videos/sudhar/Sudhar/backend/.venv/bin/python",
+      [
+        pythonScript,
+        String(coal),
+        String(diesel),
+        String(electricity),
+      ]
+    );
 
     let result = "";
     let error = "";
@@ -616,12 +622,16 @@ function predictFootprint(coal, diesel, electricity) {
 
     python.on("close", (code) => {
 
+      
+
       if (code !== 0) {
         return reject(error);
       }
 
-      resolve(parseFloat(result));
+      const prediction = Number(result.trim());
 
+
+      resolve(prediction);
     });
 
   });
