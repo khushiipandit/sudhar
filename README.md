@@ -35,6 +35,10 @@ SUDHAR is a full-stack web application developed to monitor and manage carbon em
 ### Database
 - PostgreSQL
 
+### Restore database  :
+
+psql "<DATABASE_URL>" < database/sudhar.sql
+
 ## Project Structure
 
 ```
