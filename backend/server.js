@@ -1,9 +1,15 @@
+require("dotenv").config();
 const path = require("path");
 const { spawn } = require("child_process");
 const pool = require("./db");
-pool.query("SELECT current_database()", (err, result) => {
-  console.log("DATABASE :", result.rows[0].current_database);
-});
+// pool.query("SELECT current_database()", (err, result) => {
+//   if (err) {
+//     console.error("Database Error:", err.message);
+//     return;
+//   }
+
+//   console.log("DATABASE :", result.rows[0].current_database);
+// });
 const express = require('express');
 const cors = require('cors');
 
