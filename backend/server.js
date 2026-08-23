@@ -1083,7 +1083,7 @@ app.get('/api/reports/pdf', async (req, res) => {
           margin, footerY + 14, { align: 'right', width: printW, lineBreak: false }
         );
     }
-
+    doc.flushPages();
     doc.end();
   } catch (err) {
     console.error(err);
@@ -1560,7 +1560,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
           margin, footerY + 14, { align: 'right', width: printW, lineBreak: false }
         );
     }
-
+    doc.flushPages();
     doc.end();
   } catch (err) {
     console.error(err);
