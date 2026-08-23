@@ -267,27 +267,27 @@ app.post("/api/login", async (req, res) => {
     );
 
     if (result.rows.length > 0) {
-  const row = result.rows[0];
+      const row = result.rows[0];
 
-  return res.json({
-    success: true,
-    role: "worker",
-    profile: {
-      workerId: row.worker_id,
-      employeeId: row.employee_id,
-      fullName: row.full_name,
-      email: row.email,
-      jobTitle: row.job_title,
-      department: row.department,
-      empType: row.employment_type,
-      mineId: row.mine_id,
-      phone: row.phone,
-      gender: row.gender,
-      dob: row.dob,
-      homeAddress: row.home_address
+      return res.json({
+        success: true,
+        role: "worker",
+        profile: {
+          workerId: row.worker_id,
+          employeeId: row.employee_id,
+          fullName: row.full_name,
+          email: row.email,
+          jobTitle: row.job_title,
+          department: row.department,
+          empType: row.employment_type,
+          mineId: row.mine_id,
+          phone: row.phone,
+          gender: row.gender,
+          dob: row.dob,
+          homeAddress: row.home_address
+        }
+      });
     }
-  });
-}
 
     return res.status(401).json({
       error: "Invalid email or password",
@@ -450,25 +450,25 @@ app.get('/api/dashboard/summary', async (req, res) => {
     const mineWiseTotals = mineWiseResult.rows.map(row => {
       const mine = coalMines.find(m => m.id === row.mine_id);
       return {
-        mineId:        row.mine_id,
-        mineName:      mine ? mine.name : row.mine_id,
-        entries:       Number(row.entries),
-        totalCarbon:   roundTo(Number(row.total_carbon), 2),
+        mineId: row.mine_id,
+        mineName: mine ? mine.name : row.mine_id,
+        entries: Number(row.entries),
+        totalCarbon: roundTo(Number(row.total_carbon), 2),
         averageCarbon: roundTo(Number(row.average_carbon), 2),
       };
     });
 
     res.json({
       summary: {
-        totalEntries:  Number(s.total_entries),
-        totalCarbon:   roundTo(Number(s.total_carbon), 2),
+        totalEntries: Number(s.total_entries),
+        totalCarbon: roundTo(Number(s.total_carbon), 2),
         averageCarbon: roundTo(Number(s.average_carbon), 2),
         highestCarbon: roundTo(Number(s.highest_carbon), 2),
-        lowestCarbon:  roundTo(Number(s.lowest_carbon), 2),
+        lowestCarbon: roundTo(Number(s.lowest_carbon), 2),
       },
       mineWiseTotals,
       dailyTrend: dailyResult.rows.map(row => ({
-        date:   row.date,
+        date: row.date,
         carbon: roundTo(Number(row.carbon), 2),
       })),
     });
@@ -503,7 +503,7 @@ app.get('/api/dashboard/anomalies', async (req, res) => {
       statsResult.rows.map(row => [
         row.mine_id,
         {
-          mean:   Number(row.mean_footprint),
+          mean: Number(row.mean_footprint),
           stddev: Number(row.stddev_footprint),
         },
       ])
@@ -515,21 +515,21 @@ app.get('/api/dashboard/anomalies', async (req, res) => {
       const stats = statsMap.get(row.mine_id);
       if (!stats || stats.stddev === 0) continue;
 
-      const current  = Number(row.current_footprint);
-      const zScore   = (current - stats.mean) / stats.stddev;
-      const absZ     = Math.abs(zScore);
+      const current = Number(row.current_footprint);
+      const zScore = (current - stats.mean) / stats.stddev;
+      const absZ = Math.abs(zScore);
 
       if (absZ < 2) continue;
 
       const severity = absZ > 3 ? 'High' : 'Medium';
-      const mine     = coalMines.find(m => m.id === row.mine_id);
+      const mine = coalMines.find(m => m.id === row.mine_id);
 
       anomalies.push({
-        mineId:           row.mine_id,
-        mineName:         mine ? mine.name : row.mine_id,
+        mineId: row.mine_id,
+        mineName: mine ? mine.name : row.mine_id,
         currentFootprint: roundTo(current, 4),
         averageFootprint: roundTo(stats.mean, 4),
-        zScore:           roundTo(zScore, 4),
+        zScore: roundTo(zScore, 4),
         severity,
       });
     }
@@ -606,7 +606,7 @@ function predictFootprint(coal, diesel, electricity) {
     const pythonScript = path.join(__dirname, "ml", "predict.py");
 
     const python = spawn(
-      "/home/khushi/Videos/sudhar/Sudhar/backend/.venv/bin/python",
+      "python",
       [
         pythonScript,
         String(coal),
@@ -628,7 +628,7 @@ function predictFootprint(coal, diesel, electricity) {
 
     python.on("close", (code) => {
 
-      
+
 
       if (code !== 0) {
         return reject(error);
@@ -651,17 +651,17 @@ app.post('/api/entry', async (req, res) => {
     console.log(req.body);
 
     // ── 1. Extract & trim strings ──
-    const mineId       = typeof req.body.mineId === 'string' ? req.body.mineId.trim() : req.body.mineId;
-    const employeeId   = typeof req.body.employeeId === 'string' ? req.body.employeeId.trim() : req.body.employeeId;
-    const date         = typeof req.body.date === 'string' ? req.body.date.trim() : req.body.date;
+    const mineId = typeof req.body.mineId === 'string' ? req.body.mineId.trim() : req.body.mineId;
+    const employeeId = typeof req.body.employeeId === 'string' ? req.body.employeeId.trim() : req.body.employeeId;
+    const date = typeof req.body.date === 'string' ? req.body.date.trim() : req.body.date;
     const coalExtractedTons = req.body.coalExtractedTons;
-    const dieselUsedLiters  = req.body.dieselUsedLiters;
-    const electricityKWh    = req.body.electricityKWh;
+    const dieselUsedLiters = req.body.dieselUsedLiters;
+    const electricityKWh = req.body.electricityKWh;
 
     // ── 2. Required field presence ──
-    if (!mineId)     return validationError(res, 'mineId', 'Mine ID is required.');
+    if (!mineId) return validationError(res, 'mineId', 'Mine ID is required.');
     if (!employeeId) return validationError(res, 'employeeId', 'Employee ID is required.');
-    if (!date)       return validationError(res, 'date', 'Entry date is required.');
+    if (!date) return validationError(res, 'date', 'Entry date is required.');
     if (coalExtractedTons === undefined || coalExtractedTons === null || coalExtractedTons === '')
       return validationError(res, 'coalExtractedTons', 'Coal extracted is required.');
     if (dieselUsedLiters === undefined || dieselUsedLiters === null || dieselUsedLiters === '')
@@ -670,23 +670,23 @@ app.post('/api/entry', async (req, res) => {
       return validationError(res, 'electricityKWh', 'Electricity consumption is required.');
 
     // ── 3. Numeric checks ──
-    const coal    = Number(coalExtractedTons);
-    const diesel  = Number(dieselUsedLiters);
-    const elec    = Number(electricityKWh);
+    const coal = Number(coalExtractedTons);
+    const diesel = Number(dieselUsedLiters);
+    const elec = Number(electricityKWh);
 
-    if (isNaN(coal))   return validationError(res, 'coalExtractedTons', 'Coal extracted must be a number.');
-    if (isNaN(diesel)) return validationError(res, 'dieselUsedLiters',  'Diesel used must be a number.');
-    if (isNaN(elec))   return validationError(res, 'electricityKWh',    'Electricity consumption must be a number.');
+    if (isNaN(coal)) return validationError(res, 'coalExtractedTons', 'Coal extracted must be a number.');
+    if (isNaN(diesel)) return validationError(res, 'dieselUsedLiters', 'Diesel used must be a number.');
+    if (isNaN(elec)) return validationError(res, 'electricityKWh', 'Electricity consumption must be a number.');
 
     // ── 4. Non-negative checks ──
-    if (coal   < 0) return validationError(res, 'coalExtractedTons', 'Coal extracted cannot be negative.');
-    if (diesel < 0) return validationError(res, 'dieselUsedLiters',  'Diesel consumption cannot be negative.');
-    if (elec   < 0) return validationError(res, 'electricityKWh',    'Electricity consumption cannot be negative.');
+    if (coal < 0) return validationError(res, 'coalExtractedTons', 'Coal extracted cannot be negative.');
+    if (diesel < 0) return validationError(res, 'dieselUsedLiters', 'Diesel consumption cannot be negative.');
+    if (elec < 0) return validationError(res, 'electricityKWh', 'Electricity consumption cannot be negative.');
 
     // ── 5. Maximum realistic limits ──
-    if (coal   > 5_000_000)   return validationError(res, 'coalExtractedTons', 'Coal extracted exceeds maximum allowed value (5,000,000 T/day).');
-    if (diesel > 5_000_000)   return validationError(res, 'dieselUsedLiters',  'Diesel used exceeds maximum allowed value (5,000,000 L/day).');
-    if (elec   > 100_000_000) return validationError(res, 'electricityKWh',    'Electricity consumption exceeds maximum allowed value (100,000,000 kWh/day).');
+    if (coal > 5_000_000) return validationError(res, 'coalExtractedTons', 'Coal extracted exceeds maximum allowed value (5,000,000 T/day).');
+    if (diesel > 5_000_000) return validationError(res, 'dieselUsedLiters', 'Diesel used exceeds maximum allowed value (5,000,000 L/day).');
+    if (elec > 100_000_000) return validationError(res, 'electricityKWh', 'Electricity consumption exceeds maximum allowed value (100,000,000 kWh/day).');
 
     // ── 6. Date validation ──
     const parsedDate = new Date(`${date}T00:00:00`);
@@ -820,7 +820,7 @@ app.get('/api/reports/csv', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     const headers = ['Mine Name', 'Date', 'Coal Extracted (T)', 'Diesel Used (L)',
-                     'Electricity (kWh)', 'Carbon Footprint (tCO2e)', 'Worker Name', 'Employee ID'];
+      'Electricity (kWh)', 'Carbon Footprint (tCO2e)', 'Worker Name', 'Employee ID'];
     res.write(headers.map(csvEscape).join(',') + '\r\n');
 
     for (const row of result.rows) {
@@ -853,7 +853,7 @@ app.get('/api/reports/pdf', async (req, res) => {
     const result = await pool.query(sql, params);
     const rows = result.rows;
 
-    const mineName  = mineId ? (coalMines.find(m => m.id === mineId)?.name || mineId) : 'All Mines';
+    const mineName = mineId ? (coalMines.find(m => m.id === mineId)?.name || mineId) : 'All Mines';
     const timeLabel = startDate && endDate
       ? `${startDate} to ${endDate}`
       : (timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days');
@@ -861,9 +861,9 @@ app.get('/api/reports/pdf', async (req, res) => {
     const filename = `SUDHAR_Report_${mineName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
 
     // Summary aggregates
-    const totalCoal      = rows.reduce((s, r) => s + Number(r.coal_extracted_tons  || 0), 0);
-    const totalDiesel    = rows.reduce((s, r) => s + Number(r.diesel_used_liters   || 0), 0);
-    const totalElec      = rows.reduce((s, r) => s + Number(r.electricity_kwh      || 0), 0);
+    const totalCoal = rows.reduce((s, r) => s + Number(r.coal_extracted_tons || 0), 0);
+    const totalDiesel = rows.reduce((s, r) => s + Number(r.diesel_used_liters || 0), 0);
+    const totalElec = rows.reduce((s, r) => s + Number(r.electricity_kwh || 0), 0);
     const totalFootprint = rows.reduce((s, r) => s + Number(r.calculated_footprint_tco2e || 0), 0);
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -875,21 +875,21 @@ app.get('/api/reports/pdf', async (req, res) => {
     // ── Header band ──
     doc.rect(0, 0, doc.page.width, 90).fill('#0f172a');
     doc.fillColor('#10b981').fontSize(20).font('Helvetica-Bold')
-       .text('SUDHAR', 50, 22);
+      .text('SUDHAR', 50, 22);
     doc.fillColor('#94a3b8').fontSize(9).font('Helvetica')
-       .text('Sustainable Utilization of Data for Holistic Assessment and Recommendations', 50, 46);
+      .text('Sustainable Utilization of Data for Holistic Assessment and Recommendations', 50, 46);
     doc.fillColor('#64748b').fontSize(8)
-       .text('Government of India  |  Ministry of Coal  |  Carbon Monitoring System', 50, 60);
+      .text('Government of India  |  Ministry of Coal  |  Carbon Monitoring System', 50, 60);
     doc.fillColor('#10b981').fontSize(8)
-       .text(`Generated: ${generatedAt}  (IST)`, 50, 74);
+      .text(`Generated: ${generatedAt}  (IST)`, 50, 74);
 
     doc.moveDown(3);
 
     // ── Report title ──
     doc.fillColor('#1e293b').fontSize(14).font('Helvetica-Bold')
-       .text('Carbon Emissions Report', { align: 'center' });
+      .text('Carbon Emissions Report', { align: 'center' });
     doc.fillColor('#475569').fontSize(10).font('Helvetica')
-       .text(`Mine: ${mineName}   |   Period: ${timeLabel}`, { align: 'center' });
+      .text(`Mine: ${mineName}   |   Period: ${timeLabel}`, { align: 'center' });
 
     doc.moveDown(1.2);
 
@@ -900,33 +900,33 @@ app.get('/api/reports/pdf', async (req, res) => {
     const cardGap = 8;
     const startX = 50;
     const cards = [
-      { label: 'Total Entries',          value: String(rows.length) },
-      { label: 'Coal Extracted (T)',      value: totalCoal.toLocaleString('en-IN', { maximumFractionDigits: 2 }) },
+      { label: 'Total Entries', value: String(rows.length) },
+      { label: 'Coal Extracted (T)', value: totalCoal.toLocaleString('en-IN', { maximumFractionDigits: 2 }) },
       { label: 'Carbon Footprint (tCO2e)', value: totalFootprint.toFixed(2) },
-      { label: 'Diesel Used (L)',         value: totalDiesel.toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
+      { label: 'Diesel Used (L)', value: totalDiesel.toLocaleString('en-IN', { maximumFractionDigits: 0 }) },
     ];
     cards.forEach((card, i) => {
       const x = startX + i * (cardW + cardGap);
       doc.roundedRect(x, cardY, cardW, cardH, 6).fillAndStroke('#f8fafc', '#e2e8f0');
       doc.fillColor('#10b981').fontSize(16).font('Helvetica-Bold')
-         .text(card.value, x + 8, cardY + 8, { width: cardW - 16, align: 'center' });
+        .text(card.value, x + 8, cardY + 8, { width: cardW - 16, align: 'center' });
       doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-         .text(card.label, x + 8, cardY + 32, { width: cardW - 16, align: 'center' });
+        .text(card.label, x + 8, cardY + 32, { width: cardW - 16, align: 'center' });
     });
 
     doc.y = cardY + cardH + 20;
     doc.moveDown(0.5);
 
     // ── Table ──
-    const colX   = [50, 130, 210, 285, 355, 425, 490];
-    const colW   = [75,  75,  70,  65,  65,  60,  65];
+    const colX = [50, 130, 210, 285, 355, 425, 490];
+    const colW = [75, 75, 70, 65, 65, 60, 65];
     const headers = ['Mine', 'Date', 'Coal (T)', 'Diesel (L)', 'Elec (kWh)', 'CO2e (t)', 'Worker'];
 
     // Table header row
     doc.rect(50, doc.y, doc.page.width - 100, 18).fill('#0f172a');
     headers.forEach((h, i) => {
       doc.fillColor('#10b981').fontSize(7.5).font('Helvetica-Bold')
-         .text(h, colX[i] + 3, doc.y - 14, { width: colW[i], align: i >= 2 ? 'right' : 'left' });
+        .text(h, colX[i] + 3, doc.y - 14, { width: colW[i], align: i >= 2 ? 'right' : 'left' });
     });
     doc.moveDown(0.3);
 
@@ -938,7 +938,7 @@ app.get('/api/reports/pdf', async (req, res) => {
         doc.rect(50, doc.y, doc.page.width - 100, 18).fill('#0f172a');
         headers.forEach((h, i) => {
           doc.fillColor('#10b981').fontSize(7.5).font('Helvetica-Bold')
-             .text(h, colX[i] + 3, doc.y - 14, { width: colW[i], align: i >= 2 ? 'right' : 'left' });
+            .text(h, colX[i] + 3, doc.y - 14, { width: colW[i], align: i >= 2 ? 'right' : 'left' });
         });
         doc.moveDown(0.3);
       }
@@ -959,8 +959,8 @@ app.get('/api/reports/pdf', async (req, res) => {
       ];
       cells.forEach((cell, i) => {
         doc.fillColor('#1e293b').fontSize(7).font('Helvetica')
-           .text(String(cell), colX[i] + 3, rowY + 3,
-                 { width: colW[i] - 4, align: i >= 2 ? 'right' : 'left', ellipsis: true });
+          .text(String(cell), colX[i] + 3, rowY + 3,
+            { width: colW[i] - 4, align: i >= 2 ? 'right' : 'left', ellipsis: true });
       });
       doc.y = rowY + 17;
     });
@@ -968,15 +968,15 @@ app.get('/api/reports/pdf', async (req, res) => {
     if (rows.length === 0) {
       doc.moveDown(1);
       doc.fillColor('#94a3b8').fontSize(10).font('Helvetica')
-         .text('No entries found for the selected filters.', { align: 'center' });
+        .text('No entries found for the selected filters.', { align: 'center' });
     }
 
     // ── Footer ──
     const footerY = doc.page.height - 40;
     doc.rect(0, footerY, doc.page.width, 40).fill('#0f172a');
     doc.fillColor('#64748b').fontSize(8).font('Helvetica')
-       .text('Generated by SUDHAR Carbon Monitoring System  |  Government of India',
-             50, footerY + 14, { align: 'center', width: doc.page.width - 100 });
+      .text('Generated by SUDHAR Carbon Monitoring System  |  Government of India',
+        50, footerY + 14, { align: 'center', width: doc.page.width - 100 });
 
     doc.end();
   } catch (err) {
@@ -998,15 +998,15 @@ app.get('/api/reports/compliance', async (req, res) => {
     let periodStart, periodEnd, periodLabel;
     if (startDate && endDate) {
       periodStart = startDate;
-      periodEnd   = endDate;
+      periodEnd = endDate;
       periodLabel = `${startDate} to ${endDate}`;
     } else {
       const days = (timeline === 'last_week') ? 7 : 30;
-      const now  = new Date();
+      const now = new Date();
       const start = new Date(now);
       start.setDate(now.getDate() - (days - 1));
       periodStart = start.toISOString().slice(0, 10);
-      periodEnd   = now.toISOString().slice(0, 10);
+      periodEnd = now.toISOString().slice(0, 10);
       periodLabel = timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days';
     }
 
@@ -1025,24 +1025,24 @@ app.get('/api/reports/compliance', async (req, res) => {
     const daily = dailyResult.rows;
 
     // ── Core aggregates ──
-    const totalFootprint  = daily.reduce((s, r) => s + Number(r.daily_footprint), 0);
-    const totalCoal       = daily.reduce((s, r) => s + Number(r.daily_coal), 0);
-    const entryCount      = daily.length;
+    const totalFootprint = daily.reduce((s, r) => s + Number(r.daily_footprint), 0);
+    const totalCoal = daily.reduce((s, r) => s + Number(r.daily_coal), 0);
+    const entryCount = daily.length;
     const avgDailyFootprint = entryCount > 0 ? totalFootprint / entryCount : 0;
 
     // ── Highest / Lowest emission day ──
     let highestDay = null, lowestDay = null;
     if (daily.length > 0) {
       const sorted = [...daily].sort((a, b) => Number(b.daily_footprint) - Number(a.daily_footprint));
-      highestDay = { date: sorted[0].entry_date,       value: roundTo(Number(sorted[0].daily_footprint), 2) };
-      lowestDay  = { date: sorted[sorted.length - 1].entry_date, value: roundTo(Number(sorted[sorted.length - 1].daily_footprint), 2) };
+      highestDay = { date: sorted[0].entry_date, value: roundTo(Number(sorted[0].daily_footprint), 2) };
+      lowestDay = { date: sorted[sorted.length - 1].entry_date, value: roundTo(Number(sorted[sorted.length - 1].daily_footprint), 2) };
     }
 
     // ── Missing submission days ──
     const submittedDates = new Set(daily.map(r => r.entry_date));
     const missingDays = [];
     const cursor = new Date(`${periodStart}T00:00:00`);
-    const endD   = new Date(`${periodEnd}T00:00:00`);
+    const endD = new Date(`${periodEnd}T00:00:00`);
     while (cursor <= endD) {
       const iso = cursor.toISOString().slice(0, 10);
       if (!submittedDates.has(iso)) missingDays.push(iso);
@@ -1052,13 +1052,13 @@ app.get('/api/reports/compliance', async (req, res) => {
     // ── Trend: compare first-half avg vs second-half avg ──
     let trend = 'Insufficient Data';
     if (daily.length >= 4) {
-      const mid   = Math.floor(daily.length / 2);
+      const mid = Math.floor(daily.length / 2);
       const first = daily.slice(0, mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / mid;
-      const last  = daily.slice(mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / (daily.length - mid);
+      const last = daily.slice(mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / (daily.length - mid);
       const delta = ((last - first) / (first || 1)) * 100;
-      if (delta > 5)       trend = 'Increasing';
+      if (delta > 5) trend = 'Increasing';
       else if (delta < -5) trend = 'Decreasing';
-      else                 trend = 'Stable';
+      else trend = 'Stable';
     }
 
     // ── Risk Category ──
@@ -1097,21 +1097,21 @@ app.get('/api/reports/compliance', async (req, res) => {
 
     res.json({
       reportId,
-      mineName:            mine.name,
-      mineId:              mine.id,
-      region:              mine.region,
-      state:               mine.state,
-      methaneRisk:         mine.methaneRisk,
-      reportingPeriod:     periodLabel,
+      mineName: mine.name,
+      mineId: mine.id,
+      region: mine.region,
+      state: mine.state,
+      methaneRisk: mine.methaneRisk,
+      reportingPeriod: periodLabel,
       periodStart,
       periodEnd,
-      generatedAt:         new Date().toISOString(),
-      totalCoalProductionT:    roundTo(totalCoal, 2),
+      generatedAt: new Date().toISOString(),
+      totalCoalProductionT: roundTo(totalCoal, 2),
       totalCarbonFootprinttCO2e: roundTo(totalFootprint, 2),
-      avgDailyFootprinttCO2e:  roundTo(avgDailyFootprint, 2),
-      highestEmissionDay:  highestDay,
-      lowestEmissionDay:   lowestDay,
-      entriesSubmitted:    entryCount,
+      avgDailyFootprinttCO2e: roundTo(avgDailyFootprint, 2),
+      highestEmissionDay: highestDay,
+      lowestEmissionDay: lowestDay,
+      entriesSubmitted: entryCount,
       missingSubmissionDays: missingDays,
       trend,
       riskCategory,
@@ -1138,11 +1138,11 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
       periodLabel = `${startDate} to ${endDate}`;
     } else {
       const days = (timeline === 'last_week') ? 7 : 30;
-      const now  = new Date();
+      const now = new Date();
       const start = new Date(now);
       start.setDate(now.getDate() - (days - 1));
       periodStart = start.toISOString().slice(0, 10);
-      periodEnd   = now.toISOString().slice(0, 10);
+      periodEnd = now.toISOString().slice(0, 10);
       periodLabel = timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days';
     }
 
@@ -1157,22 +1157,22 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     );
     const daily = dailyResult.rows;
 
-    const totalFootprint     = daily.reduce((s, r) => s + Number(r.daily_footprint), 0);
-    const totalCoal          = daily.reduce((s, r) => s + Number(r.daily_coal), 0);
-    const entryCount         = daily.length;
-    const avgDailyFootprint  = entryCount > 0 ? totalFootprint / entryCount : 0;
+    const totalFootprint = daily.reduce((s, r) => s + Number(r.daily_footprint), 0);
+    const totalCoal = daily.reduce((s, r) => s + Number(r.daily_coal), 0);
+    const entryCount = daily.length;
+    const avgDailyFootprint = entryCount > 0 ? totalFootprint / entryCount : 0;
 
     let highestDay = null, lowestDay = null;
     if (daily.length > 0) {
       const sorted = [...daily].sort((a, b) => Number(b.daily_footprint) - Number(a.daily_footprint));
       highestDay = { date: sorted[0].entry_date, value: roundTo(Number(sorted[0].daily_footprint), 2) };
-      lowestDay  = { date: sorted[sorted.length - 1].entry_date, value: roundTo(Number(sorted[sorted.length - 1].daily_footprint), 2) };
+      lowestDay = { date: sorted[sorted.length - 1].entry_date, value: roundTo(Number(sorted[sorted.length - 1].daily_footprint), 2) };
     }
 
     const submittedDates = new Set(daily.map(r => r.entry_date));
     const missingDays = [];
     const cursor = new Date(`${periodStart}T00:00:00`);
-    const endD   = new Date(`${periodEnd}T00:00:00`);
+    const endD = new Date(`${periodEnd}T00:00:00`);
     while (cursor <= endD) {
       const iso = cursor.toISOString().slice(0, 10);
       if (!submittedDates.has(iso)) missingDays.push(iso);
@@ -1181,9 +1181,9 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
 
     let trend = 'Insufficient Data';
     if (daily.length >= 4) {
-      const mid   = Math.floor(daily.length / 2);
+      const mid = Math.floor(daily.length / 2);
       const first = daily.slice(0, mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / mid;
-      const last  = daily.slice(mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / (daily.length - mid);
+      const last = daily.slice(mid).reduce((s, r) => s + Number(r.daily_footprint), 0) / (daily.length - mid);
       const delta = ((last - first) / (first || 1)) * 100;
       if (delta > 5) trend = 'Increasing'; else if (delta < -5) trend = 'Decreasing'; else trend = 'Stable';
     }
@@ -1204,9 +1204,9 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     if (trend === 'Decreasing') recommendations.push('Emissions are on a downward trend. Document contributing factors for replication across other mines.');
     if (recommendations.length === 0) recommendations.push('No critical issues detected. Continue current monitoring practices and maintain daily submission discipline.');
 
-    const reportId    = `RPT-${mineId}-${periodStart.replace(/-/g, '')}-${periodEnd.replace(/-/g, '')}`;
+    const reportId = `RPT-${mineId}-${periodStart.replace(/-/g, '')}-${periodEnd.replace(/-/g, '')}`;
     const generatedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-    const filename    = `SUDHAR_Compliance_${mineId}_${periodStart}_${periodEnd}.pdf`;
+    const filename = `SUDHAR_Compliance_${mineId}_${periodStart}_${periodEnd}.pdf`;
 
     const riskColor = riskCategory === 'High' ? '#ef4444' : riskCategory === 'Medium' ? '#f59e0b' : '#10b981';
     const trendColor = trend === 'Increasing' ? '#ef4444' : trend === 'Decreasing' ? '#10b981' : '#f59e0b';
@@ -1223,25 +1223,25 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     // HEADER BAND
     // ════════════════════════════════════════
     doc.rect(0, 0, W, 100).fill('#0f172a');
-    
+
 
     // Left: branding
     doc.fillColor('#10b981').fontSize(22).font('Helvetica-Bold').text('SUDHAR', 50, 18);
     doc.fillColor('#94a3b8').fontSize(8).font('Helvetica')
-       .text('Sustainable Utilization of Data for Holistic Assessment and Recommendations', 50, 44);
+      .text('Sustainable Utilization of Data for Holistic Assessment and Recommendations', 50, 44);
     doc.fillColor('#64748b').fontSize(7.5)
-       .text('Government of India  ·  Ministry of Coal  ·  Carbon Monitoring System', 50, 57);
+      .text('Government of India  ·  Ministry of Coal  ·  Carbon Monitoring System', 50, 57);
 
     // Right: report meta
     doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-       .text(`Report ID: ${reportId}`, W - 220, 18, { width: 170, align: 'right' });
+      .text(`Report ID: ${reportId}`, W - 220, 18, { width: 170, align: 'right' });
     doc.fillColor('#94a3b8').fontSize(7.5)
-       .text(`Generated: ${generatedAt} IST`, W - 220, 32, { width: 170, align: 'right' });
+      .text(`Generated: ${generatedAt} IST`, W - 220, 32, { width: 170, align: 'right' });
 
     // Risk badge (top-right)
     doc.roundedRect(W - 110, 50, 80, 26, 4).fill(riskColor);
     doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold')
-       .text(`${riskCategory} RISK`, W - 110, 58, { width: 80, align: 'center' });
+      .text(`${riskCategory} RISK`, W - 110, 58, { width: 80, align: 'center' });
 
     doc.y = 118;
 
@@ -1249,11 +1249,11 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     // TITLE BLOCK
     // ════════════════════════════════════════
     doc.fillColor('#0f172a').fontSize(15).font('Helvetica-Bold')
-       .text('COMPLIANCE REPORT', { align: 'center' });
+      .text('COMPLIANCE REPORT', { align: 'center' });
     doc.fillColor('#475569').fontSize(10).font('Helvetica')
-       .text(`${mine.name}  ·  ${mine.region}`, { align: 'center' });
+      .text(`${mine.name}  ·  ${mine.region}`, { align: 'center' });
     doc.fillColor('#64748b').fontSize(9)
-       .text(`Reporting Period: ${periodLabel}`, { align: 'center' });
+      .text(`Reporting Period: ${periodLabel}`, { align: 'center' });
 
     doc.moveDown(1);
 
@@ -1262,28 +1262,28 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     // ════════════════════════════════════════
     const cW = 155, cH = 54, cGap = 10, cStartX = 50;
     const cardDefs = [
-      { label: 'Total Coal Production',    value: `${roundTo(totalCoal, 2).toLocaleString('en-IN')} T` },
-      { label: 'Total Carbon Footprint',   value: `${roundTo(totalFootprint, 2)} tCO2e` },
-      { label: 'Avg Daily Footprint',      value: `${roundTo(avgDailyFootprint, 2)} tCO2e` },
-      { label: 'Entries Submitted',        value: String(entryCount) },
-      { label: 'Missing Days',             value: String(missingDays.length) },
-      { label: 'Emission Trend',           value: trend },
+      { label: 'Total Coal Production', value: `${roundTo(totalCoal, 2).toLocaleString('en-IN')} T` },
+      { label: 'Total Carbon Footprint', value: `${roundTo(totalFootprint, 2)} tCO2e` },
+      { label: 'Avg Daily Footprint', value: `${roundTo(avgDailyFootprint, 2)} tCO2e` },
+      { label: 'Entries Submitted', value: String(entryCount) },
+      { label: 'Missing Days', value: String(missingDays.length) },
+      { label: 'Emission Trend', value: trend },
     ];
     const row1Y = doc.y;
     const row2Y = row1Y + cH + cGap;
     cardDefs.forEach((card, i) => {
-      const col  = i % 3;
+      const col = i % 3;
       const rowY = i < 3 ? row1Y : row2Y;
-      const x    = cStartX + col * (cW + cGap);
+      const x = cStartX + col * (cW + cGap);
       const isAlert = (card.label === 'Missing Days' && missingDays.length > 0)
-                   || (card.label === 'Emission Trend' && trend === 'Increasing');
+        || (card.label === 'Emission Trend' && trend === 'Increasing');
       const borderColor = isAlert ? '#ef4444' : '#e2e8f0';
-      const valColor    = isAlert ? '#ef4444' : '#0f172a';
+      const valColor = isAlert ? '#ef4444' : '#0f172a';
       doc.roundedRect(x, rowY, cW, cH, 5).fillAndStroke('#f8fafc', borderColor);
       doc.fillColor(valColor).fontSize(13).font('Helvetica-Bold')
-         .text(card.value, x + 8, rowY + 9, { width: cW - 16, align: 'center' });
+        .text(card.value, x + 8, rowY + 9, { width: cW - 16, align: 'center' });
       doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-         .text(card.label, x + 8, rowY + 34, { width: cW - 16, align: 'center' });
+        .text(card.label, x + 8, rowY + 34, { width: cW - 16, align: 'center' });
     });
     doc.y = row2Y + cH + 18;
 
@@ -1293,7 +1293,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     const drawSectionHeader = (label) => {
       doc.rect(50, doc.y, W - 100, 20).fill('#1e293b');
       doc.fillColor('#10b981').fontSize(8.5).font('Helvetica-Bold')
-         .text(label, 58, doc.y - 14, { width: W - 116 });
+        .text(label, 58, doc.y - 14, { width: W - 116 });
       doc.moveDown(0.4);
     };
 
@@ -1301,40 +1301,40 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
       const rowY = doc.y;
       doc.rect(50, rowY, W - 100, 18).fill(bgColor);
       doc.fillColor('#475569').fontSize(8).font('Helvetica')
-         .text(label, 58, rowY + 4, { width: 200 });
+        .text(label, 58, rowY + 4, { width: 200 });
       doc.fillColor(valueColor).fontSize(8).font('Helvetica-Bold')
-         .text(String(value), 260, rowY + 4, { width: W - 320, align: 'right' });
+        .text(String(value), 260, rowY + 4, { width: W - 320, align: 'right' });
       doc.y = rowY + 19;
     };
 
     drawSectionHeader('MINE IDENTIFICATION');
-    drawRow('Mine Name',          mine.name,        '#0f172a', '#f8fafc');
-    drawRow('Mine ID',            mine.id,          '#0f172a', '#ffffff');
-    drawRow('Region',             mine.region,      '#0f172a', '#f8fafc');
-    drawRow('State',              mine.state,       '#0f172a', '#ffffff');
+    drawRow('Mine Name', mine.name, '#0f172a', '#f8fafc');
+    drawRow('Mine ID', mine.id, '#0f172a', '#ffffff');
+    drawRow('Region', mine.region, '#0f172a', '#f8fafc');
+    drawRow('State', mine.state, '#0f172a', '#ffffff');
     drawRow('Methane Risk Class', mine.methaneRisk, methane === 'High' ? '#ef4444' : methane === 'Medium' ? '#f59e0b' : '#10b981', '#f8fafc');
 
     doc.moveDown(0.6);
     drawSectionHeader('OPERATIONAL METRICS');
-    drawRow('Reporting Period',        periodLabel,                                    '#0f172a', '#f8fafc');
-    drawRow('Total Coal Production',   `${roundTo(totalCoal, 2).toLocaleString('en-IN')} Tonnes`, '#0f172a', '#ffffff');
-    drawRow('Total Carbon Footprint',  `${roundTo(totalFootprint, 2)} tCO2e`,          '#0f172a', '#f8fafc');
-    drawRow('Average Daily Footprint', `${roundTo(avgDailyFootprint, 2)} tCO2e/day`,   '#0f172a', '#ffffff');
-    drawRow('Entries Submitted',       `${entryCount} day(s)`,                         '#0f172a', '#f8fafc');
-    drawRow('Highest Emission Day',    highestDay ? `${highestDay.date}  (${highestDay.value} tCO2e)` : 'N/A', '#ef4444', '#ffffff');
-    drawRow('Lowest Emission Day',     lowestDay  ? `${lowestDay.date}  (${lowestDay.value} tCO2e)`  : 'N/A', '#10b981', '#f8fafc');
+    drawRow('Reporting Period', periodLabel, '#0f172a', '#f8fafc');
+    drawRow('Total Coal Production', `${roundTo(totalCoal, 2).toLocaleString('en-IN')} Tonnes`, '#0f172a', '#ffffff');
+    drawRow('Total Carbon Footprint', `${roundTo(totalFootprint, 2)} tCO2e`, '#0f172a', '#f8fafc');
+    drawRow('Average Daily Footprint', `${roundTo(avgDailyFootprint, 2)} tCO2e/day`, '#0f172a', '#ffffff');
+    drawRow('Entries Submitted', `${entryCount} day(s)`, '#0f172a', '#f8fafc');
+    drawRow('Highest Emission Day', highestDay ? `${highestDay.date}  (${highestDay.value} tCO2e)` : 'N/A', '#ef4444', '#ffffff');
+    drawRow('Lowest Emission Day', lowestDay ? `${lowestDay.date}  (${lowestDay.value} tCO2e)` : 'N/A', '#10b981', '#f8fafc');
 
     doc.moveDown(0.6);
     drawSectionHeader('COMPLIANCE STATUS');
     drawRow('Missing Submission Days', missingDays.length === 0 ? 'None — Full Compliance' : `${missingDays.length} day(s) missing`,
-            missingDays.length === 0 ? '#10b981' : '#ef4444', '#f8fafc');
+      missingDays.length === 0 ? '#10b981' : '#ef4444', '#f8fafc');
     if (missingDays.length > 0 && missingDays.length <= 10) {
       drawRow('Missing Dates', missingDays.join(', '), '#ef4444', '#ffffff');
     } else if (missingDays.length > 10) {
       drawRow('Missing Dates (first 10)', missingDays.slice(0, 10).join(', ') + '…', '#ef4444', '#ffffff');
     }
-    drawRow('Emission Trend',   trend,        trendColor,  '#f8fafc');
-    drawRow('Risk Category',    riskCategory, riskColor,   '#ffffff');
+    drawRow('Emission Trend', trend, trendColor, '#f8fafc');
+    drawRow('Risk Category', riskCategory, riskColor, '#ffffff');
 
     // ════════════════════════════════════════
     // RECOMMENDATIONS
@@ -1344,20 +1344,20 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
 
     doc.rect(50, doc.y, W - 100, 20).fill('#1e293b');
     doc.fillColor('#10b981').fontSize(8.5).font('Helvetica-Bold')
-       .text('RECOMMENDATIONS', 58, doc.y - 14, { width: W - 116 });
+      .text('RECOMMENDATIONS', 58, doc.y - 14, { width: W - 116 });
     doc.moveDown(0.4);
 
     recommendations.forEach((rec, i) => {
       if (doc.y > doc.page.height - 80) doc.addPage();
       const recY = doc.y;
-      const bg   = i % 2 === 0 ? '#f8fafc' : '#ffffff';
+      const bg = i % 2 === 0 ? '#f8fafc' : '#ffffff';
       // Estimate height: ~14px per 80 chars
       const lines = Math.ceil(rec.length / 90) + 1;
-      const recH  = lines * 13 + 10;
+      const recH = lines * 13 + 10;
       doc.rect(50, recY, W - 100, recH).fill(bg);
       doc.circle(62, recY + 9, 3).fill('#10b981');
       doc.fillColor('#1e293b').fontSize(8).font('Helvetica')
-         .text(rec, 72, recY + 4, { width: W - 132 });
+        .text(rec, 72, recY + 4, { width: W - 132 });
       doc.y = recY + recH + 2;
     });
 
@@ -1367,11 +1367,11 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     const footerY = doc.page.height - 44;
     doc.rect(0, footerY, W, 44).fill('#0f172a');
     doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-       .text(
-         `Generated by SUDHAR Carbon Monitoring System  ·  Government of India  ·  Report ID: ${reportId}`,
-         50, footerY + 16,
-         { align: 'center', width: W - 100 }
-       );
+      .text(
+        `Generated by SUDHAR Carbon Monitoring System  ·  Government of India  ·  Report ID: ${reportId}`,
+        50, footerY + 16,
+        { align: 'center', width: W - 100 }
+      );
 
     doc.end();
   } catch (err) {
