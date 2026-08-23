@@ -934,6 +934,7 @@ app.get('/api/reports/pdf', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
+    doc.page.margins.bottom = 0;
     doc.pipe(res);
 
     const W = doc.page.width; // 595.28 pt
@@ -1083,6 +1084,7 @@ app.get('/api/reports/pdf', async (req, res) => {
           margin, footerY + 14, { align: 'right', width: printW, lineBreak: false }
         );
     }
+    doc.switchToPage(range.start + range.count - 1);
     doc.flushPages();
     doc.end();
   } catch (err) {
@@ -1360,6 +1362,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
+    doc.page.margins.bottom = 0;
     doc.pipe(res);
 
     const W = doc.page.width; // 595.28 pt
@@ -1560,6 +1563,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
           margin, footerY + 14, { align: 'right', width: printW, lineBreak: false }
         );
     }
+    doc.switchToPage(range.start + range.count - 1);
     doc.flushPages();
     doc.end();
   } catch (err) {
