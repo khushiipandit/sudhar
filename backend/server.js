@@ -985,6 +985,7 @@ app.get('/api/reports/pdf', async (req, res) => {
     });
 
     doc.y = cardY + cardH + 18;
+    doc.x = margin;
 
     // ── Table Configuration ──
     const colW = [85, 60, 75, 65, 75, 60, 75]; // Sum = 495pt
@@ -1008,7 +1009,8 @@ app.get('/api/reports/pdf', async (req, res) => {
           .text(h, x + 4, headerY + 6, { width: colW[i] - 8, align: colAlign[i] });
       });
 
-      doc.y = headerY + headerH + 2;
+      doc.y = headerY + headerH + 3;
+      doc.x = margin;
     };
 
     drawTableHeader();
@@ -1025,9 +1027,10 @@ app.get('/api/reports/pdf', async (req, res) => {
         row.workerName,
       ];
 
-      // Determine required dynamic height for row
-      const hMine = doc.heightOfString(cellValues[0], { width: colW[0] - 8, fontSize: 7 });
-      const hWorker = doc.heightOfString(cellValues[6], { width: colW[6] - 8, fontSize: 7 });
+      // Determine required dynamic height for row using correct font state
+      doc.font('Helvetica').fontSize(7);
+      const hMine = doc.heightOfString(cellValues[0], { width: colW[0] - 8 });
+      const hWorker = doc.heightOfString(cellValues[6], { width: colW[6] - 8 });
       const rowH = Math.max(18, hMine + 6, hWorker + 6);
 
       // Check for page overflow
@@ -1043,7 +1046,7 @@ app.get('/api/reports/pdf', async (req, res) => {
       cellValues.forEach((cellText, i) => {
         const x = getColX(i);
         doc.fillColor('#1e293b').fontSize(7).font('Helvetica')
-          .text(cellText, x + 4, rowY + 4, {
+          .text(cellText, x + 4, rowY + 5, {
             width: colW[i] - 8,
             align: colAlign[i],
             height: rowH - 4,
@@ -1051,7 +1054,8 @@ app.get('/api/reports/pdf', async (req, res) => {
           });
       });
 
-      doc.y = rowY + rowH;
+      doc.y = rowY + rowH + 1;
+      doc.x = margin;
     });
 
     if (processedRows.length === 0) {
@@ -1372,32 +1376,35 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     doc.fillColor('#64748b').fontSize(7.5)
       .text('Government of India  ·  Ministry of Coal  ·  Carbon Monitoring System', 50, 57, { width: printW });
 
-    // Right: report meta
+    // Right: report meta & risk badge (isolated state)
+    doc.save();
     doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
       .text(`Report ID: ${reportId}`, W - 220, 18, { width: 170, align: 'right' });
     doc.fillColor('#94a3b8').fontSize(7.5)
       .text(`Generated: ${generatedAt} IST`, W - 220, 32, { width: 170, align: 'right' });
 
-    // Risk badge (top-right)
     doc.roundedRect(W - 110, 50, 80, 26, 4).fill(riskColor);
     doc.fillColor('#ffffff').fontSize(9).font('Helvetica-Bold')
       .text(`${riskCategory} RISK`, W - 110, 58, { width: 80, align: 'center' });
+    doc.restore();
 
+    doc.x = margin;
     doc.y = 115;
 
     // ════════════════════════════════════════
-    // TITLE BLOCK (Fixed full printable width to prevent awkward line breaks)
+    // TITLE BLOCK
     // ════════════════════════════════════════
     doc.fillColor('#0f172a').fontSize(16).font('Helvetica-Bold')
-      .text('COMPLIANCE REPORT', margin, doc.y, { width: printW, align: 'center' });
-    doc.moveDown(0.3);
+      .text('COMPLIANCE REPORT', margin, 115, { width: printW, align: 'center', lineBreak: false });
+    doc.y = 136;
     doc.fillColor('#475569').fontSize(10).font('Helvetica')
       .text(`${mine.name}  ·  ${mine.region}, ${mine.state}`, margin, doc.y, { width: printW, align: 'center' });
-    doc.moveDown(0.2);
+    doc.y = 152;
     doc.fillColor('#64748b').fontSize(8.5)
       .text(`Reporting Period: ${periodLabel}`, margin, doc.y, { width: printW, align: 'center' });
 
-    doc.moveDown(1.0);
+    doc.y = 175;
+    doc.x = margin;
 
     // ════════════════════════════════════════
     // SUMMARY CARDS (2 rows × 3 cols)
@@ -1433,7 +1440,9 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
       doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
         .text(card.label, x + 6, rowY + 32, { width: cW - 12, align: 'center' });
     });
-    doc.y = row2Y + cH + 16;
+
+    doc.y = row2Y + cH + 20;
+    doc.x = margin;
 
     // ════════════════════════════════════════
     // DETAIL TABLES
@@ -1444,24 +1453,31 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
       doc.rect(margin, sY, printW, 20).fill('#1e293b');
       doc.fillColor('#10b981').fontSize(8.5).font('Helvetica-Bold')
         .text(label, margin + 8, sY + 5, { width: printW - 16 });
-      doc.y = sY + 22;
+      doc.y = sY + 24;
+      doc.x = margin;
     };
 
     const drawRow = (label, value, valueColor = '#1e293b', bgColor = '#f8fafc') => {
       const valStr = String(value);
       const valW = printW - 220;
-      const hVal = doc.heightOfString(valStr, { width: valW, fontSize: 8 });
-      const rowH = Math.max(18, hVal + 6);
+      
+      // Measure dynamic height using exact font state
+      doc.font('Helvetica-Bold').fontSize(8);
+      const hVal = doc.heightOfString(valStr, { width: valW });
+      doc.font('Helvetica').fontSize(8);
+      const hLbl = doc.heightOfString(label, { width: 200 });
+      const rowH = Math.max(20, hVal + 8, hLbl + 8);
 
       if (doc.y + rowH > doc.page.height - 60) doc.addPage();
 
       const rowY = doc.y;
       doc.rect(margin, rowY, printW, rowH).fill(bgColor);
       doc.fillColor('#475569').fontSize(8).font('Helvetica')
-        .text(label, margin + 8, rowY + 4, { width: 200 });
+        .text(label, margin + 8, rowY + 5, { width: 200 });
       doc.fillColor(valueColor).fontSize(8).font('Helvetica-Bold')
-        .text(valStr, margin + 210, rowY + 4, { width: valW, align: 'right' });
-      doc.y = rowY + rowH + 1;
+        .text(valStr, margin + 210, rowY + 5, { width: valW, align: 'right' });
+      doc.y = rowY + rowH + 2;
+      doc.x = margin;
     };
 
     drawSectionHeader('MINE IDENTIFICATION');
@@ -1471,7 +1487,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     drawRow('State', mine.state, '#0f172a', '#ffffff');
     drawRow('Methane Risk Class', mine.methaneRisk, methane === 'High' ? '#ef4444' : methane === 'Medium' ? '#f59e0b' : '#10b981', '#f8fafc');
 
-    doc.moveDown(0.5);
+    doc.y += 10;
     drawSectionHeader('OPERATIONAL METRICS');
     drawRow('Reporting Period', periodLabel, '#0f172a', '#f8fafc');
     drawRow('Total Coal Production', formatReportNum(totalCoal, 2, 'Tonnes'), '#0f172a', '#ffffff');
@@ -1481,7 +1497,7 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     drawRow('Highest Emission Day', highestDay ? `${highestDay.date}  (${formatReportNum(highestDay.value, 2, 'tCO2e')})` : 'N/A', '#ef4444', '#ffffff');
     drawRow('Lowest Emission Day', lowestDay ? `${lowestDay.date}  (${formatReportNum(lowestDay.value, 2, 'tCO2e')})` : 'N/A', '#10b981', '#f8fafc');
 
-    doc.moveDown(0.5);
+    doc.y += 10;
     drawSectionHeader('COMPLIANCE STATUS');
     drawRow('Missing Submission Days', missingDays.length === 0 ? 'None — Full Compliance ✓' : `${missingDays.length} day(s) missing`,
       missingDays.length === 0 ? '#10b981' : '#ef4444', '#f8fafc');
@@ -1499,23 +1515,25 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
     // ════════════════════════════════════════
     // RECOMMENDATIONS
     // ════════════════════════════════════════
-    doc.moveDown(0.8);
+    doc.y += 14;
     drawSectionHeader('RECOMMENDATIONS');
 
     recommendations.forEach((rec, i) => {
       const recW = printW - 32;
-      const hText = doc.heightOfString(rec, { width: recW, fontSize: 8 });
-      const recH = Math.max(20, hText + 8);
+      doc.font('Helvetica').fontSize(8);
+      const hText = doc.heightOfString(rec, { width: recW });
+      const recH = Math.max(22, hText + 8);
 
       if (doc.y + recH > doc.page.height - 60) doc.addPage();
 
       const recY = doc.y;
       const bg = i % 2 === 0 ? '#f8fafc' : '#ffffff';
       doc.rect(margin, recY, printW, recH).fill(bg);
-      doc.circle(margin + 12, recY + 10, 3).fill('#10b981');
+      doc.circle(margin + 12, recY + 11, 3).fill('#10b981');
       doc.fillColor('#1e293b').fontSize(8).font('Helvetica')
-        .text(rec, margin + 22, recY + 4, { width: recW });
-      doc.y = recY + recH + 1;
+        .text(rec, margin + 22, recY + 5, { width: recW });
+      doc.y = recY + recH + 2;
+      doc.x = margin;
     });
 
     // ════════════════════════════════════════
