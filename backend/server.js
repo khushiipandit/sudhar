@@ -43,6 +43,8 @@ function parseEntryDate(dateString) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+const VALID_FOOTPRINT_SQL = "NULLIF(calculated_footprint_tco2e, 'NaN'::double precision)";
+
 function formatShortLabel(date) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
@@ -51,28 +53,86 @@ function getTimelineDays(timeline = 'last_month') {
   return timeline === 'last_week' ? 7 : 30;
 }
 
-function getTimelineStart(timeline = 'last_month') {
+function getTimelineStart(timeline = 'last_month', anchorDate = new Date()) {
   const days = getTimelineDays(timeline);
-  const now = new Date();
-  now.setHours(23, 59, 59, 999);
+  const end = new Date(anchorDate);
+  end.setHours(23, 59, 59, 999);
 
-  const start = new Date(now);
-  start.setDate(now.getDate() - (days - 1));
+  const start = new Date(end);
+  start.setDate(end.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
   return start;
 }
 
-function buildTimelineBuckets(dailyEntries = [], timeline = 'last_month') {
-  const bucketCount = 7;
-  const totalDays = getTimelineDays(timeline);
-  const stepDays = timeline === 'last_week' ? 1 : Math.ceil(totalDays / bucketCount);
+/**
+ * Resolve the effective [startDateSql, endDateSql] window for a timeline.
+ * Falls back to anchoring at MAX(entry_date) when no entries exist in the
+ * current calendar window (e.g. viewing historical datasets).
+ */
+async function resolveTimelineWindow(timeline = 'last_month') {
   const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  const todaySql = now.toISOString().slice(0, 10);
+
+  if (timeline === 'all') {
+    const rangeResult = await pool.query(
+      'SELECT MIN(entry_date)::text AS min_date, MAX(entry_date)::text AS max_date FROM entries'
+    );
+    const { min_date: minDate, max_date: maxDate } = rangeResult.rows[0] || {};
+    const startDate = minDate ? (parseEntryDate(minDate) || now) : now;
+    const anchorDate = maxDate ? (parseEntryDate(maxDate) || now) : now;
+    return {
+      startDate,
+      anchorDate,
+      startDateSql: minDate || todaySql,
+      endDateSql: maxDate || todaySql,
+      label: 'All Time',
+    };
+  }
+
+  const recentStartSql = getTimelineStart(timeline, now).toISOString().slice(0, 10);
+  const checkResult = await pool.query(
+    `SELECT
+      MAX(entry_date)::text AS max_date,
+      COUNT(*) FILTER (WHERE entry_date >= $1)::int AS recent_count
+    FROM entries`,
+    [recentStartSql]
+  );
+
+  const { max_date: maxDate, recent_count: recentCount } = checkResult.rows[0] || {};
+  const anchorDate = (recentCount > 0 || !maxDate)
+    ? now
+    : (parseEntryDate(maxDate) || now);
+
+  const startDate = getTimelineStart(timeline, anchorDate);
+  const label = timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days';
+
+  return {
+    startDate,
+    anchorDate,
+    startDateSql: startDate.toISOString().slice(0, 10),
+    endDateSql: anchorDate.toISOString().slice(0, 10),
+    label,
+  };
+}
+
+function buildTimelineBuckets(dailyEntries = [], timeline = 'last_month', anchorDate = new Date(), windowStart = null) {
+  const bucketCount = 7;
+  const endAnchor = new Date(anchorDate);
+  endAnchor.setHours(0, 0, 0, 0);
+
+  let totalDays = getTimelineDays(timeline);
+  if (timeline === 'all' && windowStart) {
+    const startAnchor = new Date(windowStart);
+    startAnchor.setHours(0, 0, 0, 0);
+    totalDays = Math.max(7, Math.ceil((endAnchor - startAnchor) / 86_400_000) + 1);
+  }
+
+  const stepDays = timeline === 'last_week' ? 1 : Math.max(1, Math.ceil(totalDays / bucketCount));
 
   const buckets = Array.from({ length: bucketCount }, (_, idx) => {
     const daysBack = (bucketCount - 1 - idx) * stepDays;
-    const start = new Date(now);
-    start.setDate(now.getDate() - daysBack);
+    const start = new Date(endAnchor);
+    start.setDate(endAnchor.getDate() - daysBack);
 
     const end = new Date(start);
     end.setDate(start.getDate() + stepDays - 1);
@@ -306,8 +366,7 @@ app.post("/api/login", async (req, res) => {
 app.get('/api/mines', async (req, res) => {
   try {
     const timeline = req.query.timeline || 'last_month';
-    const startDate = getTimelineStart(timeline);
-    const startDateSql = startDate.toISOString().slice(0, 10);
+    const { startDate, anchorDate, startDateSql, endDateSql } = await resolveTimelineWindow(timeline);
 
     const [totalsResult, dailyResult] = await Promise.all([
       pool.query(
@@ -316,22 +375,22 @@ app.get('/api/mines', async (req, res) => {
           COALESCE(SUM(coal_extracted_tons), 0) AS total_coal_tons,
           COALESCE(SUM(diesel_used_liters), 0) AS total_diesel_liters,
           COALESCE(SUM(electricity_kwh), 0) AS total_electricity_kwh,
-          COALESCE(SUM(calculated_footprint_tco2e), 0) AS total_footprint_tco2e
+          COALESCE(SUM(${VALID_FOOTPRINT_SQL}), 0) AS total_footprint_tco2e
         FROM entries
-        WHERE entry_date >= $1
+        WHERE entry_date >= $1 AND entry_date <= $2
         GROUP BY mine_id`,
-        [startDateSql]
+        [startDateSql, endDateSql]
       ),
       pool.query(
         `SELECT
           mine_id,
           entry_date::text AS entry_date,
-          COALESCE(SUM(calculated_footprint_tco2e), 0) AS actual_co2
+          COALESCE(SUM(${VALID_FOOTPRINT_SQL}), 0) AS actual_co2
         FROM entries
-        WHERE entry_date >= $1
+        WHERE entry_date >= $1 AND entry_date <= $2
         GROUP BY mine_id, entry_date
         ORDER BY entry_date ASC`,
-        [startDateSql]
+        [startDateSql, endDateSql]
       )
     ]);
 
@@ -364,7 +423,7 @@ app.get('/api/mines', async (req, res) => {
         totalFootprinttCO2e: 0,
       };
 
-      const trendData = buildTimelineBuckets(dailyByMine[mine.id] || [], timeline);
+      const trendData = buildTimelineBuckets(dailyByMine[mine.id] || [], timeline, anchorDate, startDate);
       const predictedNextMonthtCO2e = calculatePredictionFromTrend(trendData);
 
       return {
@@ -420,25 +479,28 @@ app.get('/api/dashboard/summary', async (req, res) => {
       pool.query(
         `SELECT
           COUNT(*)                                      AS total_entries,
-          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS total_carbon,
-          COALESCE(AVG(calculated_footprint_tco2e), 0)  AS average_carbon,
-          COALESCE(MAX(calculated_footprint_tco2e), 0)  AS highest_carbon,
-          COALESCE(MIN(calculated_footprint_tco2e), 0)  AS lowest_carbon
+          COALESCE(SUM(${VALID_FOOTPRINT_SQL}), 0)      AS total_carbon,
+          COALESCE(AVG(${VALID_FOOTPRINT_SQL}), 0)      AS average_carbon,
+          COALESCE(MAX(${VALID_FOOTPRINT_SQL}), 0)      AS highest_carbon,
+          COALESCE(MIN(${VALID_FOOTPRINT_SQL}), 0)      AS lowest_carbon,
+          COALESCE(SUM(coal_extracted_tons), 0)         AS total_coal_tons,
+          COALESCE(SUM(diesel_used_liters), 0)          AS total_diesel_liters,
+          COALESCE(SUM(electricity_kwh), 0)             AS total_electricity_kwh
         FROM entries`
       ),
       pool.query(
         `SELECT
           mine_id,
           COUNT(*)                                      AS entries,
-          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS total_carbon,
-          COALESCE(AVG(calculated_footprint_tco2e), 0)  AS average_carbon
+          COALESCE(SUM(${VALID_FOOTPRINT_SQL}), 0)      AS total_carbon,
+          COALESCE(AVG(${VALID_FOOTPRINT_SQL}), 0)      AS average_carbon
         FROM entries
         GROUP BY mine_id`
       ),
       pool.query(
         `SELECT
           entry_date::text                              AS date,
-          COALESCE(SUM(calculated_footprint_tco2e), 0)  AS carbon
+          COALESCE(SUM(${VALID_FOOTPRINT_SQL}), 0)      AS carbon
         FROM entries
         GROUP BY entry_date
         ORDER BY entry_date ASC`
@@ -453,23 +515,28 @@ app.get('/api/dashboard/summary', async (req, res) => {
         mineId: row.mine_id,
         mineName: mine ? mine.name : row.mine_id,
         entries: Number(row.entries),
-        totalCarbon: roundTo(Number(row.total_carbon), 2),
-        averageCarbon: roundTo(Number(row.average_carbon), 2),
+        totalCarbon: roundTo(Number(row.total_carbon || 0), 2),
+        averageCarbon: roundTo(Number(row.average_carbon || 0), 2),
       };
     });
 
     res.json({
       summary: {
         totalEntries: Number(s.total_entries),
-        totalCarbon: roundTo(Number(s.total_carbon), 2),
-        averageCarbon: roundTo(Number(s.average_carbon), 2),
-        highestCarbon: roundTo(Number(s.highest_carbon), 2),
-        lowestCarbon: roundTo(Number(s.lowest_carbon), 2),
+        totalCarbon: roundTo(Number(s.total_carbon || 0), 2),
+        averageCarbon: roundTo(Number(s.average_carbon || 0), 2),
+        highestCarbon: roundTo(Number(s.highest_carbon || 0), 2),
+        lowestCarbon: roundTo(Number(s.lowest_carbon || 0), 2),
+      },
+      sourceTotals: {
+        totalCoalTons: roundTo(Number(s.total_coal_tons || 0), 2),
+        totalDieselLiters: roundTo(Number(s.total_diesel_liters || 0), 2),
+        totalElectricityKWh: roundTo(Number(s.total_electricity_kwh || 0), 2),
       },
       mineWiseTotals,
       dailyTrend: dailyResult.rows.map(row => ({
         date: row.date,
-        carbon: roundTo(Number(row.carbon), 2),
+        carbon: roundTo(Number(row.carbon || 0), 2),
       })),
     });
   } catch (err) {
@@ -485,16 +552,17 @@ app.get('/api/dashboard/anomalies', async (req, res) => {
       pool.query(
         `SELECT
           mine_id,
-          AVG(calculated_footprint_tco2e)      AS mean_footprint,
-          STDDEV_POP(calculated_footprint_tco2e) AS stddev_footprint
+          AVG(${VALID_FOOTPRINT_SQL})         AS mean_footprint,
+          STDDEV_POP(${VALID_FOOTPRINT_SQL})  AS stddev_footprint
         FROM entries
         GROUP BY mine_id`
       ),
       pool.query(
         `SELECT DISTINCT ON (mine_id)
           mine_id,
-          calculated_footprint_tco2e AS current_footprint
+          ${VALID_FOOTPRINT_SQL} AS current_footprint
         FROM entries
+        WHERE ${VALID_FOOTPRINT_SQL} IS NOT NULL
         ORDER BY mine_id, entry_date DESC, entry_id DESC`
       ),
     ]);
@@ -513,9 +581,8 @@ app.get('/api/dashboard/anomalies', async (req, res) => {
 
     for (const row of latestResult.rows) {
       const stats = statsMap.get(row.mine_id);
-      if (!stats || stats.stddev === 0) continue;
-
       const current = Number(row.current_footprint);
+      if (!stats || !Number.isFinite(stats.mean) || !Number.isFinite(stats.stddev) || stats.stddev === 0 || !Number.isFinite(current)) continue;
       const zScore = (current - stats.mean) / stats.stddev;
       const absZ = Math.abs(zScore);
 
@@ -723,15 +790,22 @@ app.post('/api/entry', async (req, res) => {
       return validationError(res, 'date',
         `An entry for mine '${mineId}' on '${date}' has already been submitted by this worker.`);
 
-    // // ── Calculate footprint ──
-    // const coalCO2 = (coal   / 1_000_000) * 1.83;
-    // const dieselCO2 = (diesel * 2.68) / 1000;
-    // const elecCO2   = (elec   * 0.82) / 1000;
-    // const totalCalculatedFootprint = Math.round((coalCO2 + dieselCO2 + elecCO2) * 100) / 100;
-
-    // ── Predict footprint using ML model ──
-    const totalCalculatedFootprint =
-      await predictFootprint(coal, diesel, elec);
+    // ── Predict footprint using ML model (with IPCC fallback if ML returns NaN/fails) ──
+    let totalCalculatedFootprint;
+    try {
+      const mlPrediction = await predictFootprint(coal, diesel, elec);
+      if (Number.isFinite(mlPrediction)) {
+        totalCalculatedFootprint = mlPrediction;
+      }
+    } catch (mlErr) {
+      console.warn("ML prediction unavailable, falling back to IPCC factors:", mlErr);
+    }
+    if (!Number.isFinite(totalCalculatedFootprint)) {
+      const coalCO2 = (coal / 1_000_000) * 1.83;
+      const dieselCO2 = (diesel * 2.68) / 1000;
+      const elecCO2 = (elec * 0.82) / 1000;
+      totalCalculatedFootprint = roundTo(coalCO2 + dieselCO2 + elecCO2, 2);
+    }
     console.log("Predicted Carbon Footprint:", totalCalculatedFootprint);
 
 
@@ -802,7 +876,7 @@ function formatReportInt(val, fallback = 'N/A') {
   return n.toLocaleString('en-IN');
 }
 
-function buildReportQuery(mineId, timeline, startDate, endDate) {
+async function buildReportQuery(mineId, timeline, startDate, endDate) {
   const conditions = [];
   const params = [];
 
@@ -811,15 +885,20 @@ function buildReportQuery(mineId, timeline, startDate, endDate) {
     conditions.push(`e.mine_id = $${params.length}`);
   }
 
+  let timeLabel;
   if (startDate && endDate) {
     params.push(startDate);
     conditions.push(`e.entry_date >= $${params.length}`);
     params.push(endDate);
     conditions.push(`e.entry_date <= $${params.length}`);
+    timeLabel = `${startDate} to ${endDate}`;
   } else {
-    const start = getTimelineStart(timeline || 'last_month');
-    params.push(start.toISOString().slice(0, 10));
+    const resolved = await resolveTimelineWindow(timeline || 'last_month');
+    params.push(resolved.startDateSql);
     conditions.push(`e.entry_date >= $${params.length}`);
+    params.push(resolved.endDateSql);
+    conditions.push(`e.entry_date <= $${params.length}`);
+    timeLabel = resolved.label;
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -838,7 +917,7 @@ function buildReportQuery(mineId, timeline, startDate, endDate) {
     LEFT JOIN workers w ON e.worker_id = w.worker_id
     ${where}
     ORDER BY e.entry_date DESC, e.entry_id DESC`;
-  return { sql, params };
+  return { sql, params, timeLabel };
 }
 
 function csvEscape(val) {
@@ -854,7 +933,7 @@ function csvEscape(val) {
 app.get('/api/reports/csv', async (req, res) => {
   try {
     const { mineId, timeline, startDate, endDate } = req.query;
-    const { sql, params } = buildReportQuery(mineId, timeline, startDate, endDate);
+    const { sql, params } = await buildReportQuery(mineId, timeline, startDate, endDate);
     const result = await pool.query(sql, params);
 
     const mineName = mineId ? (coalMines.find(m => m.id === mineId)?.name || mineId) : 'All Mines';
@@ -893,13 +972,10 @@ app.get('/api/reports/csv', async (req, res) => {
 app.get('/api/reports/pdf', async (req, res) => {
   try {
     const { mineId, timeline, startDate, endDate } = req.query;
-    const { sql, params } = buildReportQuery(mineId, timeline, startDate, endDate);
+    const { sql, params, timeLabel } = await buildReportQuery(mineId, timeline, startDate, endDate);
     const result = await pool.query(sql, params);
 
     const mineName = mineId ? (coalMines.find(m => m.id === mineId)?.name || mineId) : 'All Mines';
-    const timeLabel = startDate && endDate
-      ? `${startDate} to ${endDate}`
-      : (timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days');
     const generatedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
     const filename = `SUDHAR_Report_${mineName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
 
@@ -1109,13 +1185,10 @@ app.get('/api/reports/compliance', async (req, res) => {
       periodEnd = endDate;
       periodLabel = `${startDate} to ${endDate}`;
     } else {
-      const days = (timeline === 'last_week') ? 7 : 30;
-      const now = new Date();
-      const start = new Date(now);
-      start.setDate(now.getDate() - (days - 1));
-      periodStart = start.toISOString().slice(0, 10);
-      periodEnd = now.toISOString().slice(0, 10);
-      periodLabel = timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days';
+      const resolved = await resolveTimelineWindow(timeline || 'last_month');
+      periodStart = resolved.startDateSql;
+      periodEnd = resolved.endDateSql;
+      periodLabel = resolved.label;
     }
 
     // ── Fetch entries for this mine ──
@@ -1252,13 +1325,10 @@ app.get('/api/reports/compliance/pdf', async (req, res) => {
       periodStart = startDate; periodEnd = endDate;
       periodLabel = `${startDate} to ${endDate}`;
     } else {
-      const days = (timeline === 'last_week') ? 7 : 30;
-      const now = new Date();
-      const start = new Date(now);
-      start.setDate(now.getDate() - (days - 1));
-      periodStart = start.toISOString().slice(0, 10);
-      periodEnd = now.toISOString().slice(0, 10);
-      periodLabel = timeline === 'last_week' ? 'Last 7 Days' : 'Last 30 Days';
+      const resolved = await resolveTimelineWindow(timeline || 'last_month');
+      periodStart = resolved.startDateSql;
+      periodEnd = resolved.endDateSql;
+      periodLabel = resolved.label;
     }
 
     const entriesResult = await pool.query(

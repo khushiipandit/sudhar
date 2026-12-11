@@ -5,6 +5,8 @@ import 'leaflet/dist/leaflet.css';
 
 const createCustomIcon = (isSelected) => L.divIcon({
   className: 'custom-icon',
+  iconSize: [14, 14],
+  iconAnchor: [7, 7],
   html: `<div style="
     background-color: ${isSelected ? '#10b981' : '#f59e0b'};
     width: 14px;
@@ -20,8 +22,8 @@ export default function IndiaMap({ mines, selectedMine, onSelectMine }) {
     <div className="h-[460px] rounded-xl overflow-hidden border border-slate-800">
       <MapContainer center={[22.5937, 78.9629]} zoom={5} className="h-full w-full">
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         {mines.map(mine => (
           <Marker

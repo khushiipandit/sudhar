@@ -132,6 +132,12 @@ export default function Dashboard({ userProfile }) {
           >
             Last Month
           </button>
+          <button
+            onClick={() => setTimeline('all')}
+            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${timeline === 'all' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+          >
+            All Time
+          </button>
           <div className="flex items-center gap-2 bg-slate-900 px-3 py-1 rounded-lg border border-slate-800">
             <Calendar className="w-3.5 h-3.5 text-emerald-400" />
             <input type="date" className="bg-transparent text-xs text-slate-200 outline-none" value={customDates.start} onChange={e => setCustomDates({ ...customDates, start: e.target.value })} />
@@ -181,7 +187,7 @@ export default function Dashboard({ userProfile }) {
           <div>
             <p className="text-xs text-slate-400">Avg Carbon / Entry</p>
             <p className="text-xl font-extrabold text-indigo-400">
-              {dashboardSummary ? dashboardSummary.summary.averageCarbon : '—'} <span className="text-xs font-normal">tCO2e</span>
+              {dashboardSummary?.summary?.averageCarbon ?? '—'} <span className="text-xs font-normal">tCO2e</span>
             </p>
           </div>
         </div>
@@ -191,32 +197,43 @@ export default function Dashboard({ userProfile }) {
       {dashboardSummary && dashboardSummary.mineWiseTotals.length > 0 && (() => {
         // A: Top Polluting Mines — sorted descending by totalCarbon
         const topPolluters = [...dashboardSummary.mineWiseTotals]
-          .sort((a, b) => b.totalCarbon - a.totalCarbon)
-          .slice(0, 8)
-          .map(r => ({ name: r.mineName.replace(' Coalfield', '').replace(' Collieries', ''), value: r.totalCarbon }));
+          .map(r => ({
+            name: r.mineName.replace(' Coalfield', '').replace(' Collieries', ''),
+            value: Number(r.totalCarbon || 0),
+          }))
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 8);
 
-        // B: Carbon Source Breakdown — sum diesel/elec/coal CO2 across all mines
+        // B: Carbon Source Breakdown — sum diesel/elec/coal CO2 across selected mines (fallback to summary totals)
         // Emission factors: coal 1.83 tCO2e/MT, diesel 2.68 kgCO2/L (/1000), elec 0.82 kgCO2/kWh (/1000)
-        const totalDiesel = data.mines.reduce((s, m) => s + m.totalDieselLiters, 0);
-        const totalElec   = data.mines.reduce((s, m) => s + m.totalElectricityKWh, 0);
-        const totalCoalMT = data.mines.reduce((s, m) => s + m.actualProductionMT, 0);
+        let totalDiesel = data.mines.reduce((s, m) => s + Number(m.totalDieselLiters || 0), 0);
+        let totalElec   = data.mines.reduce((s, m) => s + Number(m.totalElectricityKWh || 0), 0);
+        let totalCoalMT = data.mines.reduce((s, m) => s + Number(m.actualProductionMT || 0), 0);
+        if (totalDiesel === 0 && totalElec === 0 && totalCoalMT === 0 && dashboardSummary.sourceTotals) {
+          totalDiesel = Number(dashboardSummary.sourceTotals.totalDieselLiters || 0);
+          totalElec   = Number(dashboardSummary.sourceTotals.totalElectricityKWh || 0);
+          totalCoalMT = Number(dashboardSummary.sourceTotals.totalCoalTons || 0);
+        }
         const coalCO2    = (totalCoalMT  / 1_000_000) * 1.83;
         const dieselCO2  = (totalDiesel  * 2.68) / 1000;
         const elecCO2    = (totalElec    * 0.82) / 1000;
-        const totalCO2   = coalCO2 + dieselCO2 + elecCO2 || 1;
-        const pieData = [
-          { name: 'Coal',        value: Math.round((coalCO2   / totalCO2) * 1000) / 10 },
-          { name: 'Diesel',      value: Math.round((dieselCO2 / totalCO2) * 1000) / 10 },
-          { name: 'Electricity', value: Math.round((elecCO2   / totalCO2) * 1000) / 10 },
-        ];
+        const totalCO2   = coalCO2 + dieselCO2 + elecCO2;
+        const pieData = totalCO2 > 0
+          ? [
+              { name: 'Coal',        value: Math.round((coalCO2   / totalCO2) * 1000) / 10 },
+              { name: 'Diesel',      value: Math.round((dieselCO2 / totalCO2) * 1000) / 10 },
+              { name: 'Electricity', value: Math.round((elecCO2   / totalCO2) * 1000) / 10 },
+            ].filter(item => item.value > 0)
+          : [];
         const PIE_COLORS = ['#10b981', '#f59e0b', '#38bdf8'];
 
         // C: Carbon Intensity Ranking — averageCarbon per entry as proxy (tCO2e/entry)
         const intensityRows = [...dashboardSummary.mineWiseTotals]
           .filter(r => r.entries > 0)
-          .map(r => ({ ...r, intensity: Math.round((r.averageCarbon) * 100) / 100 }))
+          .map(r => ({ ...r, intensity: Math.round((Number(r.averageCarbon || 0)) * 100) / 100 }))
           .sort((a, b) => b.intensity - a.intensity)
           .map((r, i) => ({ ...r, rank: i + 1 }));
+        const maxIntensity = intensityRows[0]?.intensity || 1;
 
         return (
           <div className="space-y-4">
@@ -250,28 +267,42 @@ export default function Dashboard({ userProfile }) {
                   Carbon Source Breakdown
                 </h3>
                 <div className="h-[260px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={pieData}
-                        cx="50%" cy="50%"
-                        innerRadius={60} outerRadius={95}
-                        paddingAngle={3}
-                        dataKey="value"
-                        label={({ name, value }) => `${name} ${value}%`}
-                        labelLine={{ stroke: '#475569' }}
-                      >
-                        {pieData.map((_, i) => (
-                          <Cell key={i} fill={PIE_COLORS[i]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', fontSize: 11 }}
-                        formatter={v => [`${v}%`, 'Share']}
-                      />
-                      <Legend wrapperStyle={{ fontSize: '11px', color: '#94a3b8' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  {pieData.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                      No emission source data available for this period.
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={pieData}
+                          cx="50%" cy="50%"
+                          innerRadius={60} outerRadius={95}
+                          paddingAngle={3}
+                          minAngle={3}
+                          dataKey="value"
+                          label={({ name, value }) => `${name} ${value}%`}
+                          labelLine={{ stroke: '#475569' }}
+                        >
+                          {pieData.map((entry, i) => (
+                            <Cell
+                              key={entry.name}
+                              fill={
+                                entry.name === 'Coal' ? PIE_COLORS[0]
+                                  : entry.name === 'Diesel' ? PIE_COLORS[1]
+                                  : PIE_COLORS[2]
+                              }
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', fontSize: 11 }}
+                          formatter={v => [`${v}%`, 'Share']}
+                        />
+                        <Legend wrapperStyle={{ fontSize: '11px', color: '#94a3b8' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
                 </div>
               </div>
             </div>
@@ -309,7 +340,7 @@ export default function Dashboard({ userProfile }) {
                             <div className="h-1.5 rounded-full bg-slate-700 w-20 overflow-hidden">
                               <div
                                 className="h-full rounded-full bg-indigo-400"
-                                style={{ width: `${Math.min((row.intensity / intensityRows[0].intensity) * 100, 100)}%` }}
+                                style={{ width: `${Math.min((row.intensity / maxIntensity) * 100, 100)}%` }}
                               />
                             </div>
                             <span className="font-bold text-slate-100 w-12 text-right">{row.intensity}</span>
